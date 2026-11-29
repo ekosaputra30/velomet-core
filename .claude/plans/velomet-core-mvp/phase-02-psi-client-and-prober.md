@@ -56,14 +56,16 @@ func rejectNonPublicControl(network, address string, _ syscall.RawConn) error
 //   if ip.IsUnspecified()      -> ErrSSRF  (0.0.0.0, ::)
 //   return nil
 ```
-**Aturan keras:** validasi dilakukan pada `netip.Addr` hasil resolusi, **tidak pernah** pada string host. Bentuk `2130706433`, `0x7f.1`, `[::ffff:127.0.0.1]` otomatis ternormalisasi oleh resolusi+`Unmap()`.
+**Aturan keras:** validasi dilakukan pada `netip.Addr` hasil resolusi, **tidak pernah** pada string host.
+
+**Koreksi klaim (audit NIT):** bentuk `2130706433` dan `0x7f.1` **tidak** ternormalisasi oleh resolver pure-Go di bawah `CGO_ENABLED=0` — resolver sistem (cgo) yang mengurai bentuk aneh itu, dan build kita cgo-free. Karena itu kasus-kasus ini **wajib diuji di lapisan `netip.ParseAddr` secara eksplisit**, bukan diklaim "otomatis ternormalisasi oleh resolusi". `[::ffff:127.0.0.1]` tetap tertangani karena `Unmap()` bekerja pada `netip.Addr`. Bila `netip.ParseAddr` menolak bentuk desimal/hex, itu perilaku yang benar: input tidak valid ditolak, bukan ditebak.
 
 ### Desain PSI client (`internal/psi/client.go`)
 - Endpoint: `https://www.googleapis.com/pagespeedonline/v5/runPagespeed`.
 - Parameter: `url`, `strategy`, `category=performance&category=accessibility&category=best-practices&category=seo`.
 - Key: header `X-Goog-Api-Key` **saja** (REQ-07/D6). Tidak pernah `?key=`.
 - Redaksi: semua error dibungkus `redact(err, key)` sebelum keluar; tidak pernah memformat `*url.Error` mentah.
-- Precedence: `--api-key-file` > `PSI_API_KEY` > `--api-key` (flag menang bila eksplisit diset user, env dipakai bila flag kosong — sesuai PDF §4 `default: $PSI_API_KEY`).
+- Presedensi (D6, satu urutan saja — versi lama kontradiktif): **`--api-key-file` > `--api-key` > `PSI_API_KEY`**. Sumber eksplisit mengalahkan env; env hanya dipakai bila tidak ada flag sama sekali. `PSI_API_KEY` wajib muncul di permukaan flag `velomet analyze --help`.
 - Timeout: dari flag `--timeout` (default 60 s) lewat `context.WithTimeout`.
 
 ### Desain backoff (`internal/psi/backoff.go`)
@@ -80,9 +82,11 @@ Retry hanya untuk 429 dan 500. 400/403/404 langsung `E_PSI_UPSTREAM` tanpa retry
 - Bila server tetap mengirim `Content-Encoding`, decode dibatasi `io.LimitReader(body, 1024)` lalu dibuang.
 - Cap total body: `io.LimitReader(resp.Body, 131072)`.
 - Ekstraksi sinyal: `Server`, `X-Powered-By`, `CF-Cache-Status`, `CF-Ray`, `X-LiteSpeed-Cache`, `X-Vercel-Id`, `Set-Cookie` → **nama saja**; HTML `<meta name="generator">`, path `/_next/static/`, `/wp-content/`, `/_astro/`, `/build/assets/`, `data-v-*`.
-- Klasifikasi hasil (D5):
-  - Guard menolak → `ErrCode = E_SSRF_BLOCKED`, `Degraded = false`, pemanggil → exit 2.
-  - Timeout/TLS/dial gagal → `Degraded = true`, `DegradedWhy` terisi, pemanggil → `warnings[]`, exit 0.
+- Klasifikasi hasil (D5 — **satu mekanisme saja, tidak ada `ErrCode`**):
+  - Signature: `func Probe(ctx context.Context, rawURL string, opts Options) (*contract.ProbeData, error)`.
+  - Guard menolak → kembalikan `netguard.ErrSSRF` sebagai `error` (fatal). `ProbeData` tidak dikembalikan; pemanggil → exit 2, `errors[].code = E_SSRF_BLOCKED`.
+  - Timeout/TLS/dial gagal → kembalikan `(&contract.ProbeData{Degraded: true, DegradedWhy: "..."}, nil)`. Not a fatal error; pemanggil → `warnings[]`, exit 0.
+  - **`contract.ProbeData` sengaja tidak punya field `ErrCode`** — mekanisme ganda (field + error) adalah sumber bug dan sudah dihapus oleh audit T-series. P06 yang memetakan `netguard.ErrSSRF` → `contract.CodeSSRFBlocked`.
 
 ---
 

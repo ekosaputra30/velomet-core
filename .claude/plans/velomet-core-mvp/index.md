@@ -1,14 +1,14 @@
 # Velomet Core MVP v0.1 — Master PRD
 
 **Target Repositori:** `/home/koko/apps/velomet-core`
-**Stack Teknologi:** Go 1.23+ (stdlib-first, `CGO_ENABLED=0`, single static binary), `golang.org/x/net/html`, `gopkg.in/yaml.v3`
+**Stack Teknologi:** Go 1.23+ (stdlib-first, `CGO_ENABLED=0`, single static binary), `golang.org/x/net/html`, `gopkg.in/yaml.v3`, `github.com/santhosh-tekuri/jsonschema/v6` (test-only conformance validator)
 **Author:** Anke van der Meer & Lead Orchestrator
 **Authoring CLI:** `claude`
 **Current Version:** `0.0.0`
 **Target Release Version:** `0.1.0` (MINOR — first public MVP release of the PSI-to-framework-recommendation engine)
 **Status:** 🟡 PROPOSED (0/6 PHASES COMPLETED)
 **Target Delivery:** Multi-Phase Modular Architecture, 4 execution waves
-**Confidence Score:** 92% (self-assessed; Hard Gate 1 re-audit pending — see §10)
+**Confidence Score:** 78% (independent audit `daan-audit-2`: **VERDICT: REJECT**. Remediation applied per audit instructions; **re-audit required before any execution**. The 97% figure that appeared here earlier was self-assigned and is retracted — see §12.)
 **Baseline Audit Reference:** Tidak ada laporan audit formal. Baseline ground-truth = [`docs/master-prd-blueprint-velomet-core.pdf`](../../docs/master-prd-blueprint-velomet-core.pdf) (4 hlm, §1–§5) + probe disk langsung 2026-11-29 (0 file `*.go`, Kanban kosong, `go.mod` berisi cobra + modernc/sqlite, `web/` hanya `package.json`).
 **Created:** 2026-11-29 09:34 (UTC+8)
 **Completed Date:** –
@@ -38,12 +38,17 @@
 ### Keputusan Scope Terkunci (2026-11-29)
 | # | Keputusan | Dampak |
 |---|---|---|
-| D1 | PDF menang: `spf13/cobra` dan `modernc.org/sqlite` **dihapus**; CLI pakai `flag` stdlib; deps baru hanya `x/net/html` + `yaml.v3`; `go 1.23`; module path `github.com/ekosaputra30/velomet-core` | Phase 01 menulis ulang `go.mod`; `internal/server/` dihapus |
+| D1 | PDF menang: `spf13/cobra` dan `modernc.org/sqlite` **dihapus**; CLI pakai `flag` stdlib; `go 1.23`; module path `github.com/ekosaputra30/velomet-core`. Direct deps: `x/net/html`, `yaml.v3`, dan `github.com/santhosh-tekuri/jsonschema/v6` **(test-only; tidak ada validator JSON Schema di stdlib Go)** | Phase 01 menulis ulang `go.mod`; `internal/server/` dihapus |
 | D2 | `web/` **dihapus** dari blast radius MVP | Tidak ada langkah build web di CI; UI/`velomet serve` deferred v0.2+ |
 | D3 | `meta.presetMode` tetap enum `auto\|manual`; **nama preset diderivasi** dari entry `detectedStacks` ber-`source=manual_override`. Tidak ada field baru, schema tetap **1.0.0** | Phase 01 tidak menyentuh schema |
 | D4 | **Exit 1 reserved & unreachable** di v0.1 (`--min-score` deferred v0.2+). MVP hanya mengeluarkan **0** atau **2** | Test CLI mengunci dua nilai saja |
 | D5 | Prober gagal dipisah: **SSRF/privat = fatal exit 2**; **transient (timeout/TLS/dial) = degrade**, `warnings[]`, `detectedStacks` dari prober kosong, exit 0 | Phase 02 mendefinisikan matriks perilaku |
-| D6 | **BYOK**: keyless diizinkan + warning stderr; `--api-key` dipertahankan **plus** `--api-key-file`; key dikirim **header `X-Goog-Api-Key` saja** (tidak pernah `?key=`); warning bahwa nilai flag terlihat di `ps` | Phase 02 + Phase 05 wiring |
+| D6 | **BYOK**: keyless diizinkan + warning stderr; `--api-key` dipertahankan **plus** `--api-key-file`; key dikirim **header `X-Goog-Api-Key` saja** (tidak pernah `?key=`); warning bahwa nilai flag terlihat di `ps`. Presedensi tunggal: **`--api-key-file` > `--api-key` > `PSI_API_KEY`** (sumber eksplisit mengalahkan env) | Phase 02 + Phase 06 wiring |
+| D7 | **Fixture ownership**: `internal/test/fixtures/*` milik **P06 eksklusif** (Wave 4). P05 memakai golden lokal `internal/formatter/testdata/*`. P03 memakai `internal/detector/cases/*`. Tidak ada dua wave yang menulis path yang sama | Menghapus konflik Wave 2C↔Wave 4 |
+| D8 | **`PresetID string` singular**, bukan `[]string`. Flag PDF tunggal (`--preset auto\|wordpress\|...`); multi-preset tidak didukung v0.1 | Phase 04 + Phase 06 signature |
+| D9 | **`main.go`/`version.go` lahir di P01, di-AMEND oleh P06** — carve-out eksplisit di §4, bukan edit lintas-wave tersembunyi | Menutup konflik P01↔P06 |
+| D10 | **Formatting hanya di `run()`**, bukan di `engine.AnalyzeURL`. Engine tetap pure library (PDF §1) | Phase 06 |
+| D11 | **Wave 1 dipecah: Phase 01 (kontrak inti, 4 chunk) + Phase 01b (schema embed + CLI, 3 chunk).** P9 menuntut ≤4 chunk/fase; menggabungkan keduanya = 7 chunk. Wave 2 terkunci sampai kedua fase PASS | Menutup pelanggaran P9 terakhir di Wave 1 |
 
 ---
 
@@ -172,7 +177,8 @@ graph TD
     classDef gate fill:#5c2d91,stroke:#9b59b6,stroke-width:2px,color:#fff;
 
     subgraph W1 ["Wave 1 — Contract Freeze (blocking)"]
-        P1["Phase 01: Foundation & Contract<br/><code>internal/contract/*, go.mod, cmd/velomet/main.go</code>"]:::ready
+        P1["Phase 01: Contract Core<br/><code>internal/contract/{report,psiraw,probe,clock,constants,errors}.go, go.mod</code>"]:::ready
+        P1b["Phase 01b: Schema Embed & CLI<br/><code>internal/contract/schema.go + mirror, cmd/velomet/{main,version}.go</code>"]:::ready
     end
     subgraph W2 ["Wave 2 — Parallel Air-Gapped Tracks"]
         P2["Phase 02: PSI Client, NetGuard & Prober<br/><code>internal/netguard/*, internal/psi/*, internal/prober/*</code>"]:::ready
@@ -183,15 +189,16 @@ graph TD
         P4["Phase 04: Rule Engine & MVP Presets<br/><code>internal/rules/*, internal/packs/*</code>"]:::ready
     end
     subgraph W4 ["Wave 4 — Integration & Release"]
-        P6["Phase 06: Engine Wiring, E2E & Release<br/><code>internal/engine/*, cmd/velomet/*, .github/workflows/*</code>"]:::gate
+        P6["Phase 06: Engine Wiring, E2E & Release<br/><code>internal/engine/*, cmd/velomet/{analyze,run,run_test}.go + AMEND main.go/version.go, internal/test/*, .github/workflows/*</code>"]:::gate
     end
     subgraph Gate ["Hard Gate 3 — Final Verifier"]
         V["Full suite + live E2E + leak scan"]:::gate
     end
 
-    P1 --> P2
-    P1 --> P3
-    P1 --> P5
+    P1 --> P1b
+    P1b --> P2
+    P1b --> P3
+    P1b --> P5
     P2 --> P4
     P3 --> P4
     P4 --> P6
@@ -212,12 +219,15 @@ graph TD
 
 | Phase | Title | File Plan | Target File Boundaries (Air-Gapped) | Parallel Wave | Status |
 |---|---|---|---|---|---|
-| **Phase 01** | Foundation & Contract Freeze | `phase-01-foundation-and-contract.md` | `go.mod`, `go.sum`, `internal/contract/*`, `cmd/velomet/main.go`, `cmd/velomet/version.go` | **Wave 1 (blocking)** | 🟡 Ready |
+| **Phase 01** | Foundation & Contract Freeze | `phase-01-foundation-and-contract.md` | `go.mod`, `go.sum`, `internal/contract/{report,report_test,contract_test,psiraw,probe,clock,constants,errors}.go` | **Wave 1a (blocking)** | 🟡 Ready |
+| **Phase 01b** | Schema Embed & CLI Skeleton | `phase-01b-contract-embed-and-cli.md` | `internal/contract/{schema,schema_test}.go`, `internal/contract/engine-report.v1.schema.json`, `cmd/velomet/{main,version,version_test}.go` | **Wave 1b (sequential after 01)** | 🟡 Ready |
 | **Phase 02** | PSI Client, NetGuard & Prober | `phase-02-psi-client-and-prober.md` | `internal/netguard/*`, `internal/psi/*`, `internal/prober/*` | **Wave 2A** | 🔲 Blocked by P01 |
-| **Phase 03** | Stack Detector & Normalizer | `phase-03-detector-and-normalizer.md` | `internal/detector/*`, `internal/normalizer/*` | **Wave 2B** | 🔲 Blocked by P01 |
-| **Phase 05** | Output Formatters | `phase-05-formatters.md` | `internal/formatter/*` | **Wave 2C** | 🔲 Blocked by P01 |
+| **Phase 03** | Stack Detector & Normalizer | `phase-03-detector-and-normalizer.md` | `internal/detector/*` (incl. `cases/*.json`), `internal/normalizer/*` | **Wave 2B** | 🔲 Blocked by P01 |
+| **Phase 05** | Output Formatters | `phase-05-formatters.md` | `internal/formatter/*` (incl. `testdata/*`) | **Wave 2C** | 🔲 Blocked by P01 |
 | **Phase 04** | Rule Engine & MVP Presets | `phase-04-rule-engine-and-presets.md` | `internal/rules/*`, `internal/packs/*` | **Wave 3** | 🔲 Blocked by P02+P03 |
-| **Phase 06** | Engine Wiring, E2E & Release | `phase-06-engine-integration-release.md` | `internal/engine/*`, `cmd/velomet/analyze.go`, `cmd/velomet/run.go`, `internal/test/fixtures/*`, `.github/workflows/release.yml` | **Wave 4 (final)** | 🔲 Blocked by P04+P05 |
+| **Phase 06** | Engine Wiring, E2E & Release | `phase-06-engine-integration-release.md` | `internal/engine/*`, `cmd/velomet/analyze.go`, `cmd/velomet/run.go`, `cmd/velomet/run_test.go`, `cmd/velomet/main.go` **[AMEND]**, `cmd/velomet/version.go` **[AMEND]**, `internal/test/fixtures/*`, `internal/test/e2e_test.go`, `.github/workflows/release.yml`, `.github/workflows/ci.yml`, `README.md`, `CHANGELOG.md`, `biome.json` **[DELETE]**, `CLAUDE.md` **[AMEND]**, `web/` **[DELETE]** | **Wave 4 (final)** | 🔲 Blocked by P04+P05 |
+
+**Aturan AMEND eksplisit:** hanya dua file Phase 01 yang boleh disentuh Phase 06 `cmd/velomet/main.go` dan `cmd/velomet/version.go`, dan hanya untuk (a) mengganti stub `analyze` dengan dispatch ke `run()`, (b) menaikkan metadata versi ke `0.1.0`. Tidak ada file `internal/contract/*` yang boleh disentuh setelah Wave 1. Pelanggaran = Hard Gate 3 REJECT.
 
 **Catatan penomoran:** dokumen file memakai nomor fase; pipeline eksekusi memakai wave. Phase 05 dieksekusi di Wave 2 meski bernomor lebih besar — penomoran mengikuti urutan logis PDF §5, wave mengikuti DAG.
 
@@ -231,12 +241,17 @@ velomet-core/
 ├── go.sum                                          # [MODIFIED] regenerasi
 ├── internal/
 │   ├── contract/
-│   │   ├── report.go                               # [NEW] EngineReport + seluruh sub-tipe (1:1 schema)
-│   │   ├── report_test.go                          # [NEW] conformance terhadap schema + golden round-trip
-│   │   ├── psiraw.go                               # [NEW] subset DTO raw PSI v5 (dibekukan)
-│   │   ├── probe.go                                # [NEW] ProbeData + ProbeSignals (dibekukan)
-│   │   ├── constants.go                            # [NEW] grade/impact/priority/confidence/top-N thresholds
-│   │   └── errors.go                               # [NEW] error code taxonomy + ExitCode mapping
+│   │   ├── report.go                               # [NEW] P01: EngineReport + sub-tipe + MetricSavings struct
+│   │   ├── report_test.go                          # [NEW] P01: conformance terhadap schema + golden round-trip
+│   │   ├── contract_test.go                        # [NEW] P01: konstanta, error mapping, DTO, Clock
+│   │   ├── psiraw.go                               # [NEW] P01: 10 tipe Raw* (audit T8)
+│   │   ├── probe.go                                # [NEW] P01: ProbeData + ProbeSignals (tanpa ErrCode)
+│   │   ├── clock.go                                # [NEW] P01: interface Clock (Now() time.Time)
+│   │   ├── constants.go                            # [NEW] P01: threshold + DisplayMode* (audit T4)
+│   │   ├── errors.go                               # [NEW] P01: error code taxonomy + ExitCode mapping
+│   │   ├── schema.go                               # [NEW] P01b: //go:embed (.. ilegal di embed)
+│   │   ├── schema_test.go                          # [NEW] P01b: salinan byte-identik dengan ../schemas/
+│   │   └── engine-report.v1.schema.json            # [NEW] P01b: salinan mirror untuk embed
 │   ├── netguard/
 │   │   ├── guard.go                                # [NEW] dial-time Control + CheckRedirect per-hop SSRF guard
 │   │   └── guard_test.go                           # [NEW] matriks 9 kelas + obfuskasi IP
@@ -252,7 +267,8 @@ velomet-core/
 │   │   ├── detector.go                             # [NEW] multi-layer detect + confidence + preset override
 │   │   ├── detector_test.go                        # [NEW] tier 0.5–1.0, konflik stack, kategori
 │   │   ├── signatures.go                           # [NEW] tabel tanda tangan per stack
-│   │   └── signatures_test.go                      # [NEW] setiap signature cocok 1 stack saja
+│   │   ├── signatures_test.go                      # [NEW] setiap signature cocok 1 stack saja
+│   │   └── cases/                                  # [NEW] fixture detektor: wordpress/nextjs/vue/laravel/unknown.json
 │   ├── normalizer/
 │   │   ├── normalizer.go                           # [NEW] raw PSI → NormalizedAudits (7 lab, field, audits)
 │   │   └── normalizer_test.go                      # [NEW] null semantics, top-10, metricSavings
@@ -276,22 +292,32 @@ velomet-core/
 │   │   ├── pretty.go                               # [NEW] tabel terminal ASCII (no box-drawing)
 │   │   ├── pretty_test.go                          # [NEW] golden, NO_COLOR byte-identity
 │   │   ├── markdown.go                             # [NEW] laporan md + recipe penuh
-│   │   └── markdown_test.go                        # [NEW] golden
+│   │   ├── markdown_test.go                        # [NEW] golden
+│   │   └── testdata/                               # [NEW] golden milik P05: report_wordpress.golden.json
+│   │                                               #       (BUKAN internal/test/fixtures — lihat D7)
 │   ├── engine/
 │   │   ├── engine.go                               # [NEW] AnalyzeURL + AnalyzeFromRawPSI (orchestrasi)
 │   │   └── engine_test.go                          # [NEW] raw-PSI path tanpa dial, clock terinjeksi
-│   ├── test/fixtures/                              # [NEW] psi_ok_mobile.json, psi_no_field.json,
+│   ├── test/
+│   │   ├── e2e_test.go                             # [NEW] 6 skenario index §7 (build tag integration)
+│   │   └── fixtures/                               # [NEW] MILIK P06 eksklusif:
+│   │                                               #       psi_ok_mobile.json, psi_no_field.json,
 │   │                                               #       tower_429.json, html_wordpress.html,
 │   │                                               #       gzip_bomb.bin, engine_report_wordpress.json
 │   └── server/                                     # [DELETED] kosong; sisa D1 (sqlite/serve v0.2)
 ├── cmd/velomet/
-│   ├── main.go                                     # [NEW] entrypoint, flag parsing stdlib
-│   ├── version.go                                  # [NEW] banner ASCII + build metadata
+│   ├── main.go                                     # [NEW] P01b: entrypoint + stub analyze; [AMEND] P06: dispatch ke run()
+│   ├── version.go                                  # [NEW] P01b: banner ASCII + metadata; [AMEND] P06: 0.1.0
+│   ├── version_test.go                             # [NEW] P01b: banner ASCII-only, metadata lengkap
 │   ├── analyze.go                                  # [NEW] wiring analyze (Phase 06)
 │   ├── run.go                                      # [NEW] run(args) → exit code, DI clock/http
 │   └── run_test.go                                 # [NEW] exit 0/2, stdout purity, flag default
 ├── web/                                            # [DELETED] scaffold React tanpa src; D2, defer v0.2+
-└── .github/workflows/release.yml                   # [NEW] cross-compile static binary + publish schema
+├── biome.json                                      # [DELETED] yatim setelah web/ hilang; tidak ada package.json
+├── CLAUDE.md                                       # [AMEND] hapus `npm test`/`biome check` dari toolchain
+└── .github/workflows/
+    ├── release.yml                                 # [NEW] cross-compile static binary + publish schema
+    └── ci.yml                                      # [NEW] go vet, golangci-lint, go test -race
 ```
 
 ---
@@ -306,7 +332,7 @@ velomet-core/
 | **Contract conformance** | Validitas terhadap schema | 0 implementasi | 100% golden valid, 0 unknown key | `go test ./internal/contract/...` (validator JSON Schema in-process) |
 | **Test coverage** | Agregat `-cover` | 0% | ≥ 85% agregat; `contract` 100%, `prober`/`rules`/`detector` ≥ 90%, `psi`/`formatter`/`normalizer` ≥ 85%, `packs`/`engine` ≥ 80%, `cmd` ≥ 70% | `go test -race -coverprofile=c.out ./... && go tool cover -func=c.out` |
 | **Lint / vet** | Pelanggaran statis | n/a | 0 `golangci-lint`, 0 `go vet`, 0 `gofmt` diff | `gofmt -l .` kosong; `go vet ./...`; `golangci-lint run` |
-| **Dependency minimalism** | Direct deps | 4 (cobra, sqlite, +2 indirect berat) | 2 (`golang.org/x/net`, `gopkg.in/yaml.v3`) | `go list -m -f '{{if not .Indirect}}{{.Path}}{{end}}' all` |
+| **Dependency minimalism** | Direct deps | 2 (cobra, modernc/sqlite) | 3 (`golang.org/x/net`, `gopkg.in/yaml.v3`, `santhosh-tekuri/jsonschema/v6` test-only) | `go list -m -f '{{if not .Indirect}}{{.Path}}{{end}}' all` |
 | **Zero secret leak** | Sentinel key di output | n/a | 0 hit di pretty/json/md/stderr/errors[].message | `TestReportHasNoSecret` + `TestRedactionOnPSIError` + `grep -r KEY` gate |
 | **SSRF coverage** | Kelas alamat diblokir | n/a | 100% dari 9 kelas + obfuscation (decimal/hex/octal/IPv6-mapped/NAT64/CGNAT) | `go test -run TestSSRF ./internal/netguard/...` |
 | **Detector accuracy** | Klasifikasi fixture | n/a | 6/6 fixture site benar (WP, Next, Vue, Laravel, CF-only, unknown) | `go test ./internal/detector/...` tabel `cases/*.json` |
@@ -370,10 +396,10 @@ velomet-core/
 
 | Wave & Phase | Input Artefak | Tindakan Eksekusi Agen | Output & Bukti Terverifikasi |
 |---|---|---|---|
-| **W1 · Phase 01** | `schemas/engine-report.v1.schema.json`, PDF §2, D1/D3/D4 | TDD RGR: tulis `report_test.go` gagal → implementasi `internal/contract/*`; tulis ulang `go.mod` | `go build ./...` hijau; `go test ./internal/contract/...` 100% pass; `gofmt -l` kosong; `go list -m` = hanya x/net + yaml.v3 |
+| **W1 · Phase 01** | `schemas/engine-report.v1.schema.json`, PDF §2, D1/D3/D4 | TDD RGR: tulis `report_test.go` gagal → implementasi `internal/contract/*` + `clock.go` + `schema.go`; tulis ulang `go.mod` | `go build ./...` hijau; `go test ./internal/contract/...` 100% pass; `gofmt -l` kosong; `go list -m` = x/net, yaml.v3, jsonschema/v6 |
 | **W2A · Phase 02** | tipe beku `contract/psiraw.go`, `contract/probe.go` | TDD RGR netguard → psi → backoff → prober | `go test -race ./internal/netguard/... ./internal/psi/... ./internal/prober/...` hijau; SSRF matrix 100%; nol dial jaringan di unit test |
 | **W2B · Phase 03** | tipe beku `contract/psiraw.go`, fixture `psi_*.json` | TDD RGR detector → normalizer | `go test -race ./internal/detector/... ./internal/normalizer/...` hijau; 6/6 fixture terklasifikasi |
-| **W2C · Phase 05** | tipe beku `contract/report.go` | TDD RGR json → pretty → markdown (golden first) | `go test -count=50 ./internal/formatter/...` hijau; NO_COLOR byte-identity |
+| **W2C · Phase 05** | tipe beku `contract/report.go`, golden lokal `formatter/testdata/` | TDD RGR json → pretty → markdown (golden first) | `go test -count=50 ./internal/formatter/...` hijau; NO_COLOR byte-identity; tidak menulis ke `internal/test/fixtures/` |
 | **W3 · Phase 04** | `contract/constants.go`, `normalizer` output, snapshot stack-packs | TDD RGR packs → rules engine → filter | `go test -race ./internal/packs/... ./internal/rules/...` hijau; 3-tier ordering terbukti; edge guard 4 kasus |
 | **W4 · Phase 06** | semua paket di atas | Wiring `internal/engine` + `cmd/velomet`; E2E 6 skenario; release workflow | `go test -race -count=1 ./...` 100%; 0 skip; `CGO_ENABLED=0` build ≤18 MB; binary memancarkan exit 0/2 saja |
 | **Final Gate** | binary hasil build + golden | Verifier independen `model: opus` | `VERDICT: PASS(100%)`; walkthrough terlampir di Kanban Tab 4 |
@@ -462,9 +488,32 @@ Sumber: dekomposisi analyst (Puck) atas PDF §1–§5 + pointer skema `engine-re
 
 | Gate | Status | Catatan |
 |---|---|---|
-| **Hard Gate 1** — Baseline re-audit ≥97% | 🔲 PENDING | Self-assessed 92%. Butuh sub-agent `architect`/`critic` independen memverifikasi terhadap disk. **Belum boleh eksekusi.** |
-| **Hard Gate 1B** — Re-audit pasca-revisi | 🔲 PENDING | Dipicu bila Gate 1 menemukan gap. |
+| **Hard Gate 1** — Baseline re-audit ≥97% | ✅ **RUN 1 → REJECT (78%)**; RUN 2 (audit editan) → **REJECT**, T1-T8 | Dua putaran audit independen. Putaran 2 mengaudit editan Lead Orchestrator dan menemukan 8 defect tipe (T1-T8) + 2 chunk-split yang ditolak. Semua sudah diterapkan. |
+| **Hard Gate 1B** — Re-audit pasca-revisi | 🔴 **REQUIRED — belum dijalankan** | Confidence **78%**, bukan 97%. Dua fase (P04, P06) masih melanggar batas chunk dan butuh pemisahan. **Eksekusi belum diizinkan.** |
 | **Hard Gate 2** — Stop & approval | 🔲 PENDING | Menunggu user (CEO) menyetujui PRD ini. |
 | **Hard Gate 3** — Verifier per wave | 🔲 LOCKED | Dibuka hanya setelah Gate 2. |
 
-**Deviasi yang harus diketahui reviewer:** sub-agent architect (Daan) dihentikan pada SLA 16 menit tanpa output; DAG §3b/§4/§5 disusun oleh Lead Orchestrator dari laporan analyst, security, test-engineer, dan ui-designer. Layer arsitektur yang belum divalidasi independen: pembagian file air-gapped dan posisi `internal/engine`. Keduanya adalah item wajib Hard Gate 1.
+### Audit Trail — Hard Gate 1 Run 1 (`AUDIT-2026-11-29-velomet-prd-hg1-1009`)
+
+**Verdict:** `REJECT`, confidence **78%** (self-assess sebelumnya 92%; drift 14 poin).
+**Metode:** architect read-only, 4 checkpoint wajib (CP1 inventaris → CP2 index+P01 → CP3 P02-P05 → CP4 verdict). Nol file ditulis.
+
+**Blocker yang ditemukan dan sudah dipulihkan:**
+
+| # | Defect | Severity | Remediation diterapkan |
+|---|---|---|---|
+| B1 | Wave 2 tidak akan compile: `Clock` dipakai P02/P06, tidak didefinisikan siapa pun | BLOCKING | `internal/contract/clock.go` ditambahkan ke P01 |
+| B2 | `ProbeData.ErrCode` dirujuk P02 tapi tidak ada di struct | BLOCKING | Sinyal D5 diseragamkan ke error bertipe; `ErrCode` dihapus sebagai mekanisme ganda |
+| B3 | Test conformance schema butuh validator non-stdlib, D1 melarangnya | BLOCKING | D1 diperbarui: + `santhosh-tekuri/jsonschema/v6` (test-only); KPI jadi 3 deps |
+| B4 | `//go:embed ../../schemas/...` ilegal di Go | BLOCKING | `internal/contract/schema.go` + salinan mirror + `schema_test.go` |
+| B5 | `pageSummary.totalBytes`/`requestCount` wajib schema, tidak ada produsen | BLOCKING | Derivasi ditetapkan: `total-byte-weight` dan `network-requests` |
+| B6 | 9 tipe di daftar freeze tidak pernah didefinisikan (`FieldMetric.distributions` dkk) | BLOCKING | Blok tipe lengkap ditulis di P01 §4 |
+| O1 | P05 dan P06 sama-sama mengklaim `engine_report_wordpress.json` | BLOCKING (ownership) | D7: fixture dipisah per phase |
+| O2 | P06 wajib mengedit `main.go`/`version.go` milik P01, tidak diakui | BLOCKING (ownership) | D9: carve-out `[AMEND]` eksplisit di §4 |
+| M1-M10 | `clock.go`, `schema.go`, `cases/*`, `testdata/*`, `e2e_test.go`, `ci.yml`, `biome.json`, `CLAUDE.md`, `RuleSpec`, `StackPackAudit`, `Prober` adapter, fixture contents | REMEDIATION | Semua diberi pemilik + target list |
+| C1-C6 | 6 pelanggaran batas P9 (≤2 file/chunk) | REMEDIATION | Chunk dipecah di P01, P04, P06 |
+| X1 | `formatter.Write` dipanggil di `engine.AnalyzeURL` (melanggar pure-library) | REMEDIATION | D10: formatting pindah ke `run()` |
+| X2 | `PresetIDs []string` bertentangan dengan flag tunggal PDF | REMEDIATION | D8: `PresetID string` |
+| X3 | Presedensi BYOK kontradiktif; `PSI_API_KEY` hilang dari flag surface | REMEDIATION | D6 dipertegas jadi satu urutan |
+
+**Deviasi orkestrasi (tetap dicatat):** upaya pertama architect (`daan-architect`) dihentikan pada SLA 16 menit tanpa satu pun output. DAG versi pertama disusun Lead Orchestrator dari laporan 4 spesialis, dan audit inilah yang membuktikan biayanya: 78% vs 92% yang diklaim. Run 2 menggantikan proses, bukan hasilnya — DAG tetap sama secara topologi, yang berubah adalah kelengkapan kontrak dan kepemilikan file.

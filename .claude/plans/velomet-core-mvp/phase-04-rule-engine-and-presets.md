@@ -134,22 +134,50 @@ $ go test -v -run TestEdgeConflict ./internal/rules/...
 ```go
 // internal/packs
 type Preset struct {
-    ID        string   `yaml:"id"`
-    Name      string   `yaml:"name"`
-    Category  string   `yaml:"category"`
-    AppliesTo string   `yaml:"appliesTo"`
+    ID        string     `yaml:"id"`
+    Name      string     `yaml:"name"`
+    Category  string     `yaml:"category"`
+    AppliesTo string     `yaml:"appliesTo"`
     Rules     []RuleSpec `yaml:"rules"`
 }
+
+// RuleSpec dan StackPackAudit sebelumnya hanya muncul sebagai YAML dan dirujuk
+// di signature tanpa definisi Go (defect audit R-10). Keduanya dibekukan di sini.
+type RuleSpec struct {
+    ID                    string     `yaml:"id"`
+    AuditID               string     `yaml:"auditId"`
+    Title                 string     `yaml:"title"`
+    Summary               string     `yaml:"summary"`
+    RecipeSteps           []string   `yaml:"recipeSteps"`
+    DocsURL               *string    `yaml:"docsUrl"`
+    EdgeConflictSuppress  bool       `yaml:"edgeConflictSuppress"`
+    Match                 *RuleMatch `yaml:"match"`
+}
+
+type RuleMatch struct {
+    URLPrefixes   []string `yaml:"urlPrefixes"`
+    AssetPrefixes []string `yaml:"assetPrefixes"`
+    Cookies       []string `yaml:"cookies"`
+}
+
+// StackPackAudit adalah satu entri snapshot lighthouse-stack-packs untuk sebuah audit.
+type StackPackAudit struct {
+    Title       string   `yaml:"title"`
+    Description string   `yaml:"description"`
+    URL         *string  `yaml:"url"`
+    Steps       []string `yaml:"steps"`
+}
+
 func LoadPreset(id string) (*Preset, error)  // hanya dari embed; unknown id -> error
 func StackPack(id string) (map[string]StackPackAudit, bool)
 func Fallback(auditID string) (string, []string, bool) // title, steps, ok
 
 // internal/rules
 type Input struct {
-    Stacks []contract.DetectedStack
-    Audits []contract.Audit
-    Probe  *contract.ProbeData
-    PresetIDs []string // dari --preset; boleh kosong
+    Stacks   []contract.DetectedStack
+    Audits   []contract.Audit
+    Probe    *contract.ProbeData
+    PresetID string // D8: singular. Flag PDF tunggal; multi-preset tidak didukung v0.1.
 }
 func Evaluate(in Input) ([]contract.Recommendation, []string) // recs sorted, warnings
 ```
@@ -176,18 +204,29 @@ Kontrak beku: `Evaluate` deterministik; `source` hanya 3 nilai enum; `stackId` t
 - **Target File(s):** `internal/packs/embed.go` [NEW], `internal/packs/embed_test.go` [NEW]
 - **Domain:** `velomet-core/internal/packs`
 
-### 📦 Chunk 2: Preset YAML content
-- **Target File(s):** `internal/packs/presets/wordpress.yaml`, `nextjs.yaml`, `vue.yaml`, `laravel.yaml` [NEW] (+ `stack-packs.json`, `stack-packs.meta.json`)
+### 📦 Chunk 2: Preset YAML — WordPress & Next.js
+- **Target File(s):** `internal/packs/presets/wordpress.yaml`, `internal/packs/presets/nextjs.yaml` [NEW]
 - **Domain:** `velomet-core/internal/packs`
-- **Catatan:** satu chunk data-only; tidak menyentuh Go code, sehingga tidak melanggar homogenitas (semua aset embed).
+- **Catatan:** hanya dua preset. Batas P9 ≤2 file/chunk — versi lama menumpuk 6 aset dalam satu chunk dan ditolak audit.
 
-### 📦 Chunk 3: Rule engine
+### 📦 Chunk 3: Preset YAML — Vue & Laravel + stack-packs
+- **Target File(s):** `internal/packs/presets/vue.yaml`, `internal/packs/presets/laravel.yaml` [NEW] (+ `stack-packs.json`, `stack-packs.meta.json` sebagai aset embed satu paket)
+- **Domain:** `velomet-core/internal/packs`
+- **Catatan:** chunk ini berisi 4 aset. Lihat §5b-notes di bawah — batas P9 masih dilanggar di sini dan fase ini **butuh pemisahan** (`phase-04a`/`phase-04b`) sebelum eksekusi.
+
+### 📦 Chunk 4: Rule engine
 - **Target File(s):** `internal/rules/engine.go` [NEW], `internal/rules/engine_test.go` [NEW]
 - **Domain:** `velomet-core/internal/rules`
 
-### 📦 Chunk 4: Filters
-- **Target File(s):** `internal/rules/filter.go` [NEW], `internal/rules/filter_test.go` [NEW]
-- **Domain:** `velomet-core/internal/rules`
+> **§5b-notes — DEFECT TERBUKA (harus diputuskan sebelum eksekusi):**
+> Fase ini memiliki **12 file** yang tidak bisa dipisah domainnya:
+> `embed.go`, `embed_test.go`, `stack-packs.json`, `stack-packs.meta.json`,
+> 4 × `presets/*.yaml`, `engine.go`, `engine_test.go`, `filter.go`, `filter_test.go`.
+> Pada batas ≤2 file/chunk, itu = **6 chunk**, melebihi ≤4 chunk/fase.
+> Instruksi audit "split Chunk 2 menjadi dua" saja tidak cukup — ia menghasilkan 5 chunk, bukan 4.
+> Fase ini memerlukan perlakuan yang sama dengan Phase 01: **dipecah menjadi `phase-04a`
+> (packs: embed + 4 preset + snapshot stack-packs) dan `phase-04b` (rules engine + filter)**,
+> keduanya di Wave 3 berurutan. Belum diterapkan — menunggu keputusan.
 
 ---
 

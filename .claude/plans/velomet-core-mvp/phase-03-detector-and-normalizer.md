@@ -61,6 +61,18 @@ Aturan agregasi: satu stack boleh punya banyak `evidence[]`; `confidence` = maks
 - Pemotongan top-N: sortir `items` dengan urutan deterministik (Lousie: `wastedBytes` desc, `url` asc, `nodeSelector` asc) lalu ambil **10**. Ini dipotong **sebelum** append (REQ-28), bukan sesudah.
 - Field data: bila `loadingExperience.metrics` kosong → `available=false`, `overallCategory="NONE"`; bila hanya `originLoadingExperience` → `available=true`, `originFallback=true`.
 
+### `pageSummary` — siapa mengisi apa (koreksi audit)
+Schema mewajibkan `totalBytes`, `requestCount`, `redirectCount`, `httpStatus` (`schemas/…:105`), tetapi sampai audit ini **tidak ada fase yang memproduksinya**. Pembagian yang mengikat:
+
+| Field | Produsen | Sumber |
+|---|---|---|
+| `totalBytes` | **P03 (normalizer)** | audit `total-byte-weight`, `numericValue` (byte) → `int64` |
+| `requestCount` | **P03** | `len(network-requests.details.items)`; `items` sudah memuat dokumen + redirect sebagai baris terpisah, jadi **jangan** menambah `redirectCount` lagi |
+| `redirectCount` | **P03** | baris redirect di `network-requests` |
+| `server`, `cdn`, `httpStatus` | **P06 (engine)** | dari `ProbeData.Server`, `.CDN`, `.HTTPStatus` — P03 tidak punya `ProbeData` |
+
+Bila audit `total-byte-weight`/`network-requests` absen (mis. PSI error parsial): isi `0` dan tambahkan satu `warnings[]`, jangan mengarang angka. Konversi wajib eksplisit: `numericValue` bertipe `*float64`, `pageSummary` bertipe `int64`.
+
 ---
 
 ## 🎨 3. Visual & Wireframe Rule (KATEGORI A — CLI)
@@ -145,9 +157,10 @@ Kontrak beku: `Detect` deterministik untuk input identik (dibuktikan `-count=50`
 - **Target File(s):** `internal/detector/signatures.go` [NEW], `internal/detector/signatures_test.go` [NEW]
 - **Domain:** `velomet-core/internal/detector`
 
-### 📦 Chunk 2: Detector logic
-- **Target File(s):** `internal/detector/detector.go` [NEW], `internal/detector/detector_test.go` [NEW]
+### 📦 Chunk 2: Detector logic + case fixtures
+- **Target File(s):** `internal/detector/detector.go` [NEW], `internal/detector/detector_test.go` [NEW], `internal/detector/cases/*.json` [NEW]
 - **Domain:** `velomet-core/internal/detector`
+- **Scope Boundary:** `cases/` dimiliki fase ini (tidak ada fase lain menyentuhnya). Satu file per stack: `wordpress.json`, `nextjs.json`, `vue.json`, `laravel.json`, `cloudflare-only.json`, `unknown.json`. Bentuk: `{"probe": {...ProbeData...}, "psi": {...RawPSIResponse ringkas...}, "want": [ {"id","category","minConfidence","source"} ]}` — dibaca tabel `TestDetect*` sebagai input.
 
 ### 📦 Chunk 3: Normalizer
 - **Target File(s):** `internal/normalizer/normalizer.go` [NEW], `internal/normalizer/normalizer_test.go` [NEW]

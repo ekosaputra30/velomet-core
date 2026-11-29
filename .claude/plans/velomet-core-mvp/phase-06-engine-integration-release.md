@@ -1,7 +1,7 @@
 # Phase 06: Engine Wiring, E2E & Release
 
 **Parent Plan:** [`index.md`](./index.md)
-**Target Modul / File:** `internal/engine/engine.go`, `internal/engine/engine_test.go`, `cmd/velomet/analyze.go`, `cmd/velomet/run.go`, `cmd/velomet/run_test.go`, `internal/test/fixtures/*`, `.github/workflows/release.yml`, `README.md`, `CHANGELOG.md`
+**Target Modul / File:** `internal/engine/engine.go`, `internal/engine/engine_test.go`, `cmd/velomet/analyze.go`, `cmd/velomet/run.go`, `cmd/velomet/run_test.go`, `cmd/velomet/main.go` **[AMEND]**, `cmd/velomet/version.go` **[AMEND]**, `internal/test/fixtures/*`, `internal/test/e2e_test.go`, `.github/workflows/release.yml`, `.github/workflows/ci.yml`, `README.md`, `CHANGELOG.md`, `biome.json` **[DELETED]**, `CLAUDE.md` **[AMEND]**, `web/` **[DELETED]**
 **Parallel Wave:** Wave 4 (final — butuh Phase 04 dan Phase 05)
 **Author:** Anke van der Meer & Lead Orchestrator
 **Authoring CLI:** `claude`
@@ -44,25 +44,35 @@ Ground-Truth Baseline:
 1. validateURL(raw)                    -> E_URL_INVALID
 2. plan: goroutine A = psi.Client.Fetch ; goroutine B = prober.Probe
 3. on A error: classify (rate limit/upstream/timeout) -> exit 2
-4. on B error: SSRF -> exit 2 ; transient -> ProbeData{Degraded:true} + warning
-5. contract := engine.AnalyzeFromRawPSI(rawPSI, probeData, opts)
-6. formatter.Write(stdout, format, report)
-7. exit 0
+4. on B error: netguard.ErrSSRF -> exit 2 ; transient (Degraded:true, err nil) -> warning
+5. report := engine.AnalyzeFromRawPSI(rawPSI, probeData, opts)   // pulang EngineReport, tanpa writer
+6. return report                                                   // TIDAK ada formatter.Write di sini
 ```
+Kemudian di `cmd/velomet/run.go`:
+```text
+7. fill pageSummary.server/cdn/httpStatus dari ProbeData
+8. formatter.Write(stdout, format, report)
+9. exit 0
+```
+
+**Invarian pure-library (D10):** `internal/engine` **dilarang** meng-import `internal/formatter`. `AnalyzeURL` mengembalikan `(contract.EngineReport, error)` tanpa `io.Writer`. Versi lama memanggil `formatter.Write(stdout, ...)` di dalam `AnalyzeURL` padahal signature-nya tidak punya writer — itu defect audit R-20 dan melanggar batas pure library PDF §1.
+
 `AnalyzeFromRawPSI` adalah fungsi murni: detector → normalizer → rules → assembly, `clock.Now()` hanya lewat parameter `Clock`.
 
 ### Flag surface (final)
 ```text
 velomet analyze <url> [flags]
-  --preset   auto|wordpress|nextjs|vue|laravel   (default auto)
+  --preset   auto|wordpress|nextjs|vue|laravel   (default auto)   // D8: singular
   --strategy mobile|desktop                      (default mobile)
   --format   pretty|json|md                      (default pretty)
   --api-key  <key>                               (deprecated warning; visible in ps)
-  --api-key-file <path>                          (0600 required)
+  --api-key-file <path>                          (0600 required, mode checked)
   --timeout  <duration>                          (default 60s)
+  env PSI_API_KEY                                (dipakai bila tidak ada --api-key-file/--api-key)
 velomet version
-velomet schema            # prints embedded schemas/engine-report.v1.schema.json
+velomet schema            # prints embedded engine-report.v1.schema.json (Phase 01b)
 ```
+Presedensi key (D6, sama dengan Phase 02): `--api-key-file` > `--api-key` > `PSI_API_KEY`.
 
 ---
 
@@ -105,13 +115,33 @@ VelometEngineReport
 ```go
 // internal/engine
 type Options struct {
-    Strategy  string
-    PresetIDs []string
-    Clock     Clock
-    PSI       PSIClient  // interface
-    Prober    Prober     // interface
-    Timeout   time.Duration
+    Strategy string
+    PresetID string // D8: singular, sama dengan rules.Input.PresetID
+    Clock    contract.Clock
+    PSI      PSIClient
+    Prober   Prober
+    Timeout  time.Duration
 }
+
+// Interface dideklarasikan di sini (consumer), bukan di paket implementasi.
+type PSIClient interface {
+    Fetch(ctx context.Context, rawURL string, o psi.Options) (*contract.RawPSIResponse, error)
+}
+
+// Prober tidak bisa dipenuhi langsung oleh func Probe tingkat paket.
+// Adapter tipis ini wajib ada dan dimiliki Phase 06:
+type Prober interface {
+    Probe(ctx context.Context, rawURL string, o prober.Options) (*contract.ProbeData, error)
+}
+
+// ProbeFunc mengadaptasi func Probe ke interface Prober.
+// Pemakaian: Options{Prober: prober.ProbeFunc(prober.Probe)}
+type ProbeFunc func(context.Context, string, prober.Options) (*contract.ProbeData, error)
+
+func (f ProbeFunc) Probe(ctx context.Context, u string, o prober.Options) (*contract.ProbeData, error) {
+    return f(ctx, u, o)
+}
+
 func AnalyzeURL(ctx context.Context, rawURL string, opts Options) (contract.EngineReport, error)
 func AnalyzeFromRawPSI(ctx context.Context, raw *contract.RawPSIResponse,
     probe *contract.ProbeData, opts Options) (contract.EngineReport, error)
@@ -143,21 +173,43 @@ Kontrak beku: `run` adalah satu-satunya tempat yang menyentuh `os.Exit`/`os.Args
 
 ## 📦 5b. Micro-Chunk Dispatch Units
 
+> **§5b-notes — DEFECT TERBUKA:** fase ini kini 6 chunk (batas ≤4). File yang harus
+> disentuh: engine.go+test, analyze.go, run.go, run_test.go, 3 fixture, e2e_test.go,
+> 2 workflow, README, CHANGELOG, delete web/biome, AMEND CLAUDE.md = ~16 file.
+> Tidak mungkin sah dalam 4 chunk × 2 file. Fase ini **harus dipecah** menjadi
+> `phase-06a` (engine + CLI wiring) dan `phase-06b` (fixtures + E2E + release + docs),
+> berurutan di Wave 4. Belum diterapkan — menunggu keputusan.
+
 ### 📦 Chunk 1: Engine orchestration
 - **Target File(s):** `internal/engine/engine.go` [NEW], `internal/engine/engine_test.go` [NEW]
 - **Domain:** `velomet-core/internal/engine`
+- **Scope Boundary:** termasuk `ProbeFunc` adapter + interface `PSIClient`/`Prober`. Tanpa import `internal/formatter`.
 
 ### 📦 Chunk 2: CLI wiring
 - **Target File(s):** `cmd/velomet/analyze.go`, `cmd/velomet/run.go` [NEW], `cmd/velomet/run_test.go` [NEW]
 - **Domain:** `velomet-core/cmd`
+- **Scope Boundary:** **[AMEND]** `cmd/velomet/main.go` (P01b) untuk mengganti stub `analyze` dengan dispatch ke `run()`; **[AMEND]** `cmd/velomet/version.go` (P01b) untuk metadata `0.1.0`. Dua file AMEND ini eksplisit, bukan edit senyap.
 
-### 📦 Chunk 3: Fixtures & E2E
-- **Target File(s):** `internal/test/fixtures/*` [NEW], `internal/test/e2e_test.go` [NEW]
+### 📦 Chunk 3: Fixtures
+- **Target File(s):** `internal/test/fixtures/psi_ok_mobile.json`, `internal/test/fixtures/psi_no_field.json` [NEW]
 - **Domain:** `velomet-core/internal/test`
+- **Scope Boundary:** fixture adalah aset data; chunk ditamani file test di chunk 4. `internal/test/fixtures/*` milik fase ini eksklusif (D7).
 
-### 📦 Chunk 4: Release & docs
-- **Target File(s):** `.github/workflows/release.yml`, `README.md`, `CHANGELOG.md` [NEW], `web/` [DELETED]
+### 📦 Chunk 4: E2E + remaining fixtures
+- **Target File(s):** `internal/test/e2e_test.go` [NEW], `internal/test/fixtures/tower_429.json` [NEW]
+- **Domain:** `velomet-core/internal/test`
+- **Scope Boundary:** `e2e_test.go` masuk target list header fase ini (sebelumnya tidak tercantum).
+
+### 📦 Chunk 5: Release workflow & docs
+- **Target File(s):** `.github/workflows/release.yml`, `.github/workflows/ci.yml` [NEW]
 - **Domain:** `velomet-core/release`
+- **Scope Boundary:** `ci.yml` = go vet + golangci-lint + go test -race (sebelumnya tidak bertuan).
+
+### 📦 Chunk 6: Docs & repo hygiene
+- **Target File(s):** `README.md`, `CHANGELOG.md` [NEW] (+ `web/` [DELETED], `biome.json` [DELETED], `CLAUDE.md` [AMEND])
+- **Domain:** `velomet-core/release`
+- **Scope Boundary:** hapus `web/` dan `biome.json` yang menjadi yatim; `CLAUDE.md` kehilangan `npm test`/`biome check`.
+- **Catatan:** 6 chunk melebihi batas ≤4. Lihat §5b-notes — fase ini juga memerlukan pemisahan sebelum eksekusi.
 
 ---
 

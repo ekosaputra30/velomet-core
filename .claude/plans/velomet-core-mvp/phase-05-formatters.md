@@ -129,16 +129,17 @@ Kontrak beku: `Write` deterministik; `Format` tak dikenal → error sebelum menu
    - `markdown_test.go`: `TestGoldenMarkdown`, `TestRecipeFullSteps` (semua langkah muncul, bukan dipotong), `TestGFTablesWellFormed`.
    - `TestDeterminism` di ketiga format dengan `-count=50`.
    - Jalankan → GAGAL.
-2. **Langkah 2 (GREEN)** — implementasi sampai hijau menggunakan fixture `engine_report_wordpress.json` (dibuat di fase ini sebagai fixture lokal, dipakai ulang Phase 06).
+2. **Langkah 2 (GREEN)** — implementasi sampai hijau menggunakan golden **milik fase ini**: `internal/formatter/testdata/report_wordpress.golden.json`. Fase ini **tidak memiliki** dan **tidak pernah menulis** `internal/test/fixtures/engine_report_wordpress.json` — path itu milik Phase 06 eksklusif (D7). Versi lama menyebut fixture "dipakai ulang Phase 06", yang justru merupakan klaim artefak bersama yang dilarang D7.
 3. **Langkah 3 (REFACTOR)** — pisahkan helper padding kolom; file ≤300 LOC; golden di `internal/formatter/testdata/`.
 
 ---
 
 ## 📦 5b. Micro-Chunk Dispatch Units
 
-### 📦 Chunk 1: JSON formatter
-- **Target File(s):** `internal/formatter/json.go` [NEW], `internal/formatter/json_test.go` [NEW]
+### 📦 Chunk 1: JSON formatter + golden
+- **Target File(s):** `internal/formatter/json.go` [NEW], `internal/formatter/json_test.go` [NEW], `internal/formatter/testdata/report_wordpress.golden.json` [NEW]
 - **Domain:** `velomet-core/internal/formatter`
+- **Scope Boundary:** `testdata/` dimiliki fase ini (D7). Tidak ada penulisan ke `internal/test/fixtures/`.
 
 ### 📦 Chunk 2: Pretty formatter
 - **Target File(s):** `internal/formatter/pretty.go` [NEW], `internal/formatter/pretty_test.go` [NEW]
