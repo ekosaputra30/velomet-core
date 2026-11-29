@@ -1,5 +1,12 @@
 # Phase 04: Rule Engine, Packs & MVP Presets
 
+> 🛑 **SUPERSEDED (2026-11-29) — revisi G1/G3.** Fase ini melanggar P9 (6 chunk; satu chunk 4 file)
+> dan memuat `filter.go`/`filter_test.go` yatim tanpa chunk (audit Bram `docs/audit/hg1b-bram-audit.md`
+> G1+G3). Digantikan oleh **[`phase-04a`](./phase-04a-packs-and-presets.md)** (packs + presets + snapshot)
+> dan **[`phase-04b`](./phase-04b-rules-engine-and-filter.md)** (rule engine + filter, `filter.go` kini
+> punya chunk eksplisit). Dokumen ini dipertahankan utuh untuk audit-trail (historical immutability §10.8);
+> **jangan dieksekusi** — lihat 04a/04b.
+
 **Parent Plan:** [`index.md`](./index.md)
 **Target Modul / File:** `internal/packs/embed.go`, `internal/packs/embed_test.go`, `internal/packs/stack-packs.json`, `internal/packs/stack-packs.meta.json`, `internal/packs/presets/wordpress.yaml`, `internal/packs/presets/nextjs.yaml`, `internal/packs/presets/vue.yaml`, `internal/packs/presets/laravel.yaml`, `internal/rules/engine.go`, `internal/rules/filter.go`, `internal/rules/engine_test.go`, `internal/rules/filter_test.go`
 **Parallel Wave:** Wave 3 (butuh Phase 02 dan Phase 03 selesai)

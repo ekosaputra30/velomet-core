@@ -71,10 +71,23 @@ func rejectNonPublicControl(network, address string, _ syscall.RawConn) error
 ### Desain backoff (`internal/psi/backoff.go`)
 ```go
 type Sleeper interface{ Sleep(ctx context.Context, d time.Duration) error }
+// Rand adalah seam injektabel; default (nil) -> math/rand.Float64.
+// Sumber rand GLOBAL dilarang di code-path backoff — jitter harus dapat
+// dideterministikkan oleh test (G7).
 // attempt 0..2: delay = min(MaxBackoff, BaseBackoff * 2^attempt) * jitter
-// jitter = 0.5 + rand.Float64()*0.5   -> rentang [0.5, 1.0) * base
+// jitter = 0.5 + opts.rand()*0.5   -> rentang [0.5, 1.0) * base
+//   rand()==0  -> jitter 0.5  (batas bawah, delay == 0.5*base)
+//   rand()->1  -> jitter -> 1.0 (batas atas, delay -> 1.0*base, eksklusif)
 ```
 Retry hanya untuk 429 dan 500. 400/403/404 langsung `E_PSI_UPSTREAM` tanpa retry.
+
+> **Catatan revisi G7 (2026-11-29) — seam rand injektabel.** Audit Bram
+> (`docs/audit/hg1b-bram-audit.md`, G7) menemukan jitter memakai `rand.Float64()` global
+> sementara `psi.Options` hanya mengekspos `Sleep`/`Clock` — tak ada seam rand, sehingga
+> `TestJitterLowerBound`/`TestJitterUpperBound` tidak dapat mengontrol rand dan output
+> nondeterministik. Ditambahkan field `Rand func() float64` ke `psi.Options` (nil ⇒
+> `math/rand.Float64`); test menyuntik `Rand: func() float64 { return 0 }` dan
+> `func() float64 { return math.Nextafter(1, 0) }` untuk mengunci kedua batas.
 
 ### Desain prober (`internal/prober/prober.go`)
 - Paralel dengan PSI (PDF §3.2) — pemanggilan paralel dilakukan di Phase 06; prober sendiri sinkron.
@@ -135,12 +148,13 @@ var ErrSSRF = errors.New("netguard: target resolves to a non-public address")
 type Options struct {
     APIKey   string
     FileKey  string
-    Strategy string        // "mobile"|"desktop"
+    Strategy string            // "mobile"|"desktop"
     Timeout  time.Duration
-    BaseURL  string        // injectable for tests
-    HTTP     *http.Client  // injectable; nil -> netguard transport
-    Sleep    Sleeper       // injectable
-    Clock    Clock         // injectable
+    BaseURL  string            // injectable for tests
+    HTTP     *http.Client      // injectable; nil -> netguard transport
+    Sleep    Sleeper           // injectable
+    Clock    Clock             // injectable
+    Rand     func() float64    // injectable jitter seam (G7); nil -> math/rand.Float64
 }
 
 func (c *Client) Fetch(ctx context.Context, url string, opts Options) (*contract.RawPSIResponse, error)
@@ -169,7 +183,7 @@ Kontrak perilaku yang **tidak boleh berubah** setelah fase ini:
      - `TestRedirectToMetadata`: publik 302 → metadata; assert ditolak di hop 2, 0 koneksi.
      - `TestAllowsPublic`: `93.184.216.34` lolos.
    - `internal/psi/client_test.go`: `TestRedactionOnPSIError` (fake PSI echo key di 429), `TestKeyHeaderOnly` (assert request tidak punya query `key`), `Test429RetryThenSuccess`, `Test500RetryThenSuccess`, `Test400NoRetry`, `TestRetriesExhausted` (attempt == 3, code `E_PSI_RATE_LIMIT`), `TestTimeout` (`E_PSI_TIMEOUT`).
-   - `internal/psi/backoff_test.go`: `TestJitterLowerBound` (rand=0 → delay == 0.5*base), `TestJitterUpperBound` (rand→1 → < base), `TestContextCancelDuringSleep`.
+   - `internal/psi/backoff_test.go`: `TestJitterLowerBound` (`Rand: func() float64 { return 0 }` → delay == 0.5*base, deterministik), `TestJitterUpperBound` (`Rand: func() float64 { return math.Nextafter(1, 0) }` → delay < base), `TestContextCancelDuringSleep`. Seam `Options.Rand` membuat kedua batas jitter deterministik (G7); tanpa injeksi, default `math/rand.Float64`.
    - `internal/prober/prober_test.go`: `TestBodyCapAndEncoding` (plain/gzip/brotli/lying-length: byte dibaca ≤1024 untuk encoded), `TestCookieValueNeverPersisted` (sentinel), `TestDegradeOnTimeout` (Degraded=true, tidak fatal), `TestFatalOnSSRF`, `TestSignalExtraction` (header + meta generator + asset path).
    - Jalankan → GAGAL.
 2. **Langkah 2 (GREEN)** — implementasi minimal per paket sampai hijau.

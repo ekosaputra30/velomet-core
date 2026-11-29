@@ -1,0 +1,6 @@
+
+# ACS Agentic Runtime & Transient State
+.omc/
+.claude/plans/tmp*
+.claude/state/
+.antigravity/state/

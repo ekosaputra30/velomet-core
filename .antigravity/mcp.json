@@ -1,0 +1,18 @@
+{
+  "mcpServers": {
+    "acs-browser": {
+      "type": "http",
+      "url": "http://127.0.0.1:20130/mcp/browser"
+    },
+    "acs-core": {
+      "args": [
+        "mcp",
+        "serve"
+      ],
+      "command": "acs",
+      "env": {
+        "ACS_ADDR": "http://127.0.0.1:20130"
+      }
+    }
+  }
+}

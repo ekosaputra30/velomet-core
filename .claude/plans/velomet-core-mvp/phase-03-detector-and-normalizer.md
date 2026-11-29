@@ -36,6 +36,7 @@ Ground-Truth Baseline:
 5. `schemas/...L286–299`: `AuditItem` punya 7 field opsional; `isThirdParty` boolean; semua angka `["integer","null"]`/`["number","null"]`.
 
 ### Detector: tabel sinyal & confidence
+> Nilai `confidence` di tabel ini **wajib** anggota himpunan beku `constants.go` `{1.00, 0.95, 0.90, 0.85, 0.70, 0.50}` (SSOT P01). Confidence di-assign per **sinyal** (bukan per `source`), sehingga sinyal asset-URL unik (mis. `/_next/static/`) boleh `0.95` sementara asset generik `0.70` — lihat catatan revisi G4 di bawah.
 | Lapis | Sinyal | Confidence | `source` |
 |---|---|---|---|
 | manual_override | `--preset <id>` | **1.00** | `manual_override` |
@@ -52,6 +53,8 @@ Ground-Truth Baseline:
 | edge | `x-litespeed-cache` | 0.90 | `http_header` |
 
 Aturan agregasi: satu stack boleh punya banyak `evidence[]`; `confidence` = maksimum dari sinyal yang cocok; daftar diurutkan deterministik (lihat §5). Deteksi dengan confidence `< 0.50` dibuang. `--preset` **tidak** menghapus deteksi lain — ia menambah entry ber-confidence 1.0 dan mengubah `meta.presetMode` menjadi `manual`.
+
+> **Catatan revisi G4 (2026-11-29).** Sebelumnya `constants.go` memaku `asset_url = 0.70` dan tak memuat `0.90`, sehingga tabel ini drift (audit Bram G4). Rekonsiliasi: himpunan beku diperluas ke 6 nilai dan confidence menjadi per-sinyal. Nilai pada tabel tidak diubah (semua kini sah); yang ditambahkan adalah guard test `TestConfidenceValuesInFrozenSet` yang menolak nilai di luar himpunan, mencegah drift berulang.
 
 ### Normalizer
 - `RawPSIResponse.LighthouseResult.Categories.<cat>.Score` (0–1) → `CategoryScore.Score` = `round(score*100)`, `Grade` dari tabel konstanta.
@@ -143,7 +146,7 @@ Kontrak beku: `Detect` deterministik untuk input identik (dibuktikan `-count=50`
 
 1. **Langkah 1 (RED)**:
    - `detector_test.go`: `TestDetectWordPress` (fixture `cases/wordpress.json` → 4 stack, `wordpress.category=="cms"`), `TestDetectNextJSVercel`, `TestDetectVueVite` (`data-v-`), `TestDetectLaravel` (`/build/assets/` + `laravel_session`), `TestUnknownSite` (slice kosong, bukan nil), `TestPresetOverride` (confidence tepat 1.0, source `manual_override`, stack lain tetap ada), `TestConfidenceFloor` (0.49 dibuang, 0.50 diterima), `TestDeterministicOrder` (`-count=50` byte-identical).
-   - `signatures_test.go`: setiap entri tabel cocok ke stack yang dideklarasikan, dan tidak ada pola yang cocok ke >1 stack (uji anti-tabrakan).
+   - `signatures_test.go`: setiap entri tabel cocok ke stack yang dideklarasikan, dan tidak ada pola yang cocok ke >1 stack (uji anti-tabrakan). `TestConfidenceValuesInFrozenSet`: setiap nilai `confidence` di tabel detektor adalah anggota himpunan beku `constants.go` `{1.00,0.95,0.90,0.85,0.70,0.50}` (gate anti-drift G4).
    - `normalizer_test.go`: `TestLabMetricsAllSeven`, `TestNullMetric` (audit tanpa numericValue → null, tidak 0), `TestCategoryGrade` (score 0.68 → 68/"C"), `TestNoFieldData` (`available=false`, `overallCategory=NONE`), `TestOriginFallback` (`originFallback=true`), `TestTopNTen` (50.000 item → 10), `TestItemSortTiebreak` (wastedBytes sama → url asc → nodeSelector asc), `TestAuditIDOrder`.
    - Jalankan → GAGAL.
 2. **Langkah 2 (GREEN)** — implementasi sampai hijau.
@@ -176,6 +179,7 @@ Kontrak beku: `Detect` deterministik untuk input identik (dibuktikan `-count=50`
 - [ ] `go test -race -count=1 ./internal/detector/... ./internal/normalizer/...` 100% pass, 0 skip.
 - [ ] `go test -count=50 ./internal/detector/...` byte-identical (determinisme terbukti).
 - [ ] `wordpress.category == "cms"` diuji eksplisit.
+- [ ] `TestConfidenceValuesInFrozenSet` membuktikan tidak ada nilai confidence di luar himpunan beku `constants.go` (G4).
 - [ ] `TestTopNTen` membuktikan pemotongan sebelum append.
 - [ ] Tidak ada I/O jaringan/file/waktu di kedua paket (`grep -rn "os\.\|net\.\|time\.Now" internal/detector internal/normalizer` → 0 selain `time` untuk tipe).
 - [ ] `gofmt -l`, `go vet`, `golangci-lint` bersih.

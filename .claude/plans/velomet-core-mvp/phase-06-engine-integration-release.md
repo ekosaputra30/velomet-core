@@ -1,5 +1,11 @@
 # Phase 06: Engine Wiring, E2E & Release
 
+> 🛑 **SUPERSEDED (2026-11-29) — revisi G2.** Fase ini 6 chunk / ~16 file, melanggar P9
+> (audit Bram `docs/audit/hg1b-bram-audit.md` G2). Digantikan oleh
+> **[`phase-06a`](./phase-06a-engine-and-cli-wiring.md)** (engine orchestration + CLI wiring incl. AMEND D9)
+> dan **[`phase-06b`](./phase-06b-fixtures-e2e-release.md)** (fixtures + E2E + release + docs/hygiene).
+> Dokumen ini dipertahankan utuh untuk audit-trail (historical immutability §10.8); **jangan dieksekusi** — lihat 06a/06b.
+
 **Parent Plan:** [`index.md`](./index.md)
 **Target Modul / File:** `internal/engine/engine.go`, `internal/engine/engine_test.go`, `cmd/velomet/analyze.go`, `cmd/velomet/run.go`, `cmd/velomet/run_test.go`, `cmd/velomet/main.go` **[AMEND]**, `cmd/velomet/version.go` **[AMEND]**, `internal/test/fixtures/*`, `internal/test/e2e_test.go`, `.github/workflows/release.yml`, `.github/workflows/ci.yml`, `README.md`, `CHANGELOG.md`, `biome.json` **[DELETED]**, `CLAUDE.md` **[AMEND]**, `web/` **[DELETED]**
 **Parallel Wave:** Wave 4 (final — butuh Phase 04 dan Phase 05)

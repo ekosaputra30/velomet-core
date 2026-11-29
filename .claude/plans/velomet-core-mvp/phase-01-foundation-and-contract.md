@@ -61,11 +61,20 @@ Ground-Truth Baseline Evidence dari probe disk 2026-11-29:
 | Priority `medium` | `>= 35` | |
 | Priority `low` | `< 35` | |
 | `impactScore` | `clamp(0,100, 40*byteShare + 40*timeShare + 20*auditScoreDeficit)` | Diputuskan; formula deterministik, input sudah dinormalisasi |
-| Confidence tier deteksi | `0.95` explicit header · `0.85` strong marker · `0.70` asset URL · `0.50` weak/ambiguous · `1.00` preset override | PDF §3.3 menyebut rentang 0–1 tanpa tabel |
+| Himpunan nilai confidence (BEKU, SSOT) | `{1.00, 0.95, 0.90, 0.85, 0.70, 0.50}` — confidence di-assign per **sinyal**, bukan satu nilai per `source`; setiap nilai di tabel detektor P03 WAJIB anggota himpunan ini. Makna acuan: `1.00` preset override · `0.95` sinyal eksplisit kuat (header/meta/asset unik) · `0.90` sinyal kuat sekunder · `0.85` marker kuat · `0.70` asset generik · `0.50` lemah/ambigu. `constants.go` meng-ekspor himpunan ini (mis. `ValidConfidence()`), dipakai guard test P03. | PDF §3.3 rentang 0–1; himpunan dinaikkan 5→6 nilai (tambah `0.90`) untuk mempertahankan gradasi kekuatan sinyal detektor — rekonsiliasi G4, lihat catatan revisi |
 | Prober `MaxHTMLBytes` | `131072` (128 KB) | PDF §3.2 |
 | Prober `Timeout` | `5s` | PDF §3.2 |
 | PSI `MaxAttempts` | `3` | PDF §3.1 "jitter untuk 429/500" tanpa angka |
 | PSI `BaseBackoff` / `MaxBackoff` | `300ms` / `8s` | Diputuskan |
+
+> **Catatan revisi G4 (2026-11-29) — rekonsiliasi drift confidence P01↔P03.**
+> Audit Bram (`docs/audit/hg1b-bram-audit.md`, G4) menemukan tabel detektor P03 memakai `0.90`
+> (di luar himpunan lama) dan menempatkan `0.95`/`0.85` pada `source=asset_url` yang dulu dipatok `0.70`.
+> Dipilih **Opsi A: perluas himpunan beku** menjadi `{1.00, 0.95, 0.90, 0.85, 0.70, 0.50}` dan ubah model
+> dari "satu nilai per source" menjadi "nilai per sinyal, di-tag source". Alasan: nilai bertingkat meng-encode
+> kekuatan sinyal yang menggerakkan KPI akurasi detektor 6/6 (§6); men-*snap* asset_url ke `0.70` datar akan
+> meratakan marker kuat-unik (`/_next/static/`=0.95) dengan marker lemah dan menurunkan akurasi klasifikasi.
+> `constants.go` tetap SSOT; P03 menambahkan guard test `TestConfidenceValuesInFrozenSet` agar drift tak berulang diam-diam.
 
 ### Konstanta enum tampilan (T4 — `internal/contract/constants.go`)
 `Audit.ScoreDisplayMode` tetap `string`, tetapi nilainya HARUS dari himpunan beku ini.
