@@ -38,7 +38,7 @@
 ### Keputusan Scope Terkunci (2026-11-29)
 | # | Keputusan | Dampak |
 |---|---|---|
-| D1 | PDF menang: `spf13/cobra` dan `modernc.org/sqlite` **dihapus**; CLI pakai `flag` stdlib; deps baru hanya `x/net/html` + `yaml.v3`; `go 1.23` | Phase 01 menulis ulang `go.mod`; `internal/server/` dihapus |
+| D1 | PDF menang: `spf13/cobra` dan `modernc.org/sqlite` **dihapus**; CLI pakai `flag` stdlib; deps baru hanya `x/net/html` + `yaml.v3`; `go 1.23`; module path `github.com/ekosaputra30/velomet-core` | Phase 01 menulis ulang `go.mod`; `internal/server/` dihapus |
 | D2 | `web/` **dihapus** dari blast radius MVP | Tidak ada langkah build web di CI; UI/`velomet serve` deferred v0.2+ |
 | D3 | `meta.presetMode` tetap enum `auto\|manual`; **nama preset diderivasi** dari entry `detectedStacks` ber-`source=manual_override`. Tidak ada field baru, schema tetap **1.0.0** | Phase 01 tidak menyentuh schema |
 | D4 | **Exit 1 reserved & unreachable** di v0.1 (`--min-score` deferred v0.2+). MVP hanya mengeluarkan **0** atau **2** | Test CLI mengunci dua nilai saja |

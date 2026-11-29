@@ -17,7 +17,7 @@
 Membekukan seluruh kontrak lintas-paket sehingga Wave 2 dapat berjalan paralel tanpa risiko merge conflict. Keluaran fase ini adalah kode yang **belum berperilaku** (tipe + error + konstanta + skeleton CLI) tetapi sudah **lolos build dan conformance test**.
 
 - **In-Scope**:
-  - [ ] `go.mod` ditulis ulang: `go 1.23`, hapus `github.com/spf13/cobra` + `modernc.org/sqlite`, tambah `golang.org/x/net` + `gopkg.in/yaml.v3`.
+  - [ ] `go.mod` ditulis ulang: module path `github.com/ekosaputra30/velomet-core` (per PDF header; mengalahkan `module velomet-core` di disk), `go 1.23`, hapus `github.com/spf13/cobra` + `modernc.org/sqlite`, tambah `golang.org/x/net` + `gopkg.in/yaml.v3`.
   - [ ] `internal/contract/report.go`: seluruh tipe keluaran, 1:1 dengan `schemas/engine-report.v1.schema.json`.
   - [ ] `internal/contract/psiraw.go`: subset DTO raw PSI v5 yang benar-benar dipakai.
   - [ ] `internal/contract/probe.go`: `ProbeData`, `ProbeSignals`.
@@ -214,7 +214,7 @@ type ProbeData struct {
 ### 📦 Chunk 1: Dependency & module reset
 - **Target File(s):** `go.mod` [MODIFIED], `go.sum` [MODIFIED], `internal/server/` [DELETED]
 - **Domain:** `velomet-core/build`
-- **Scope Boundary:** hapus 2 require, set `go 1.23`, tambah 2 require, `go mod tidy`; hapus direktori kosong.
+- **Scope Boundary:** set module path `github.com/ekosaputra30/velomet-core`, hapus 2 require, set `go 1.23`, tambah 2 require, `go mod tidy`; hapus direktori kosong.
 
 ### 📦 Chunk 2: Report contract
 - **Target File(s):** `internal/contract/report.go` [NEW], `internal/contract/report_test.go` [NEW]
