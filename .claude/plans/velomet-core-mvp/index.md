@@ -6,16 +6,16 @@
 **Authoring CLI:** `claude`
 **Current Version:** `0.0.0`
 **Target Release Version:** `0.1.0` (MINOR — first public MVP release of the PSI-to-framework-recommendation engine)
-**Status:** 🟢 APPROVED — Hard Gate 1B PASS 97%, Hard Gate 2 approved (1/8 PHASES COMPLETED: Phase 01 ✅ Done `d2a9416`)
+**Status:** 🟢 APPROVED — Hard Gate 1B PASS 97%, Hard Gate 2 approved (2/8 PHASES COMPLETED: Phase 01 ✅ Done d2a9416, Phase 01b ✅ Done 9cba8ce)
 **Target Delivery:** Multi-Phase Modular Architecture, 4 execution waves
 **Confidence Score:** 97% (Hard Gate 1B final re-audit by independent auditor Bram: **VERDICT: PASS**; G1–G8 all closed. Historical trail: an earlier 78% from audit `daan-audit-2` REJECT and a still-earlier retracted self-assigned 97% both predate this independently-audited 97% — see §12.)
 **Baseline Audit Reference:** Tidak ada laporan audit formal. Baseline ground-truth = [`docs/master-prd-blueprint-velomet-core.pdf`](../../docs/master-prd-blueprint-velomet-core.pdf) (4 hlm, §1–§5) + probe disk langsung 2026-11-29 (0 file `*.go`, Kanban kosong, `go.mod` berisi cobra + modernc/sqlite, `web/` hanya `package.json`).
 **Created:** 2026-11-29 09:34 (UTC+8)
 **Completed Date:** –
 **Duration:** –
-**Last Updated:** 2026-11-30 (Phase 01 completed `d2a9416`; Wave 1b Phase 01b ready)
+**Last Updated:** 2026-12-01 (Phase 01b completed `9cba8ce`; Hard Gate 3 Wave 1 PASS 100%; Wave 2 unlocked)
 **Verification Verdict:** ✅ PASS — Hard Gate 1B final re-audit by independent auditor Bram scored 97% (**VERDICT: PASS**); blockers G1–G4 and remediations G5–G8 all closed. Hard Gate 2 **APPROVED** 2026-11-29 by CEO (Anke's principal). Autoritas isi: 5 laporan spesialis (analyst, architect-ABORTED, security, test-engineer, ui-designer) + 4 keputusan scope terkunci dari user + HG1B audit artifact [`docs/audit/hg1b-bram-audit.md`](../../docs/audit/hg1b-bram-audit.md).
-**Next Milestone:** Wave 1b execution dispatch (Phase 01b schema embed & CLI skeleton) → Hard Gate 3 per-wave verifier.
+**Next Milestone:** Wave 2 dispatch (Phase 02 PSI client + NetGuard + Prober, Phase 03 Detector + Normalizer, Phase 05 Formatters — all three parallel and now unblocked)
 **Primary Keywords:** `velomet`, `psi-api-v5`, `engine-report`, `framework-detection`, `ssrf-guard`, `recommendation-engine`, `stack-packs`, `byok`
 
 ---
@@ -48,7 +48,7 @@
 | D8 | **`PresetID string` singular**, bukan `[]string`. Flag PDF tunggal (`--preset auto\|wordpress\|...`); multi-preset tidak didukung v0.1 | Phase 04 + Phase 06 signature |
 | D9 | **`main.go`/`version.go` lahir di P01, di-AMEND oleh P06** — carve-out eksplisit di §4, bukan edit lintas-wave tersembunyi | Menutup konflik P01↔P06 |
 | D10 | **Formatting hanya di `run()`**, bukan di `engine.AnalyzeURL`. Engine tetap pure library (PDF §1) | Phase 06 |
-| D11 | **Wave 1 dipecah: Phase 01 (kontrak inti, 4 chunk) + Phase 01b (schema embed + CLI, 3 chunk).** P9 menuntut ≤4 chunk/fase; menggabungkan keduanya = 7 chunk. Wave 2 terkunci sampai kedua fase PASS | Menutup pelanggaran P9 terakhir di Wave 1 |
+| D11 | **Wave 1 dipecah: Phase 01 (kontrak inti, 4 chunk) + Phase 01b (schema embed + CLI, 3 chunk).** P9 menuntut ≤4 chunk/fase; menggabungkan keduanya = 7 chunk. Wave 2 kini terbuka — kedua fase PASS (HG3 Wave 1 PASS 100%, `9cba8ce`) | Menutup pelanggaran P9 terakhir di Wave 1 |
 | D12 | **Wave 3 dipecah: Phase 04a (packs: embed + 4 preset YAML + stack-packs snapshot + meta) + Phase 04b (rule engine + filter).** `phase-04` lama = 6 chunk (satu chunk 4 file) → melanggar P9; preseden D11 diterapkan. `filter.go`/`filter_test.go` yatim diberi chunk eksplisit di 04b (G3) | Menutup G1+G3 audit Bram HG1B |
 | D13 | **Wave 4 dipecah: Phase 06a (engine orchestration + CLI wiring incl. AMEND D9) + Phase 06b (fixtures + E2E + release + docs/hygiene).** `phase-06` lama = 6 chunk / ~16 file → melanggar P9 | Menutup G2 audit Bram HG1B |
 | D14 | **Himpunan confidence beku diperluas 5→6 nilai `{1.00,0.95,0.90,0.85,0.70,0.50}`; confidence per-sinyal (bukan per-source).** `constants.go` tetap SSOT; P03 menambah guard `TestConfidenceValuesInFrozenSet` | Menutup drift P01↔P03 (G4); mempertahankan gradasi akurasi detektor |
@@ -181,7 +181,7 @@ graph TD
 
     subgraph W1 ["Wave 1 — Contract Freeze (blocking)"]
         P1["Phase 01: Contract Core<br/><code>internal/contract/{report,psiraw,probe,clock,constants,errors}.go, go.mod</code>"]:::done
-        P1b["Phase 01b: Schema Embed & CLI<br/><code>internal/contract/schema.go + mirror, cmd/velomet/{main,version}.go</code>"]:::ready
+        P1b["Phase 01b: Schema Embed & CLI<br/><code>internal/contract/schema.go + mirror, cmd/velomet/{main,version}.go</code>"]:::done
     end
     subgraph W2 ["Wave 2 — Parallel Air-Gapped Tracks"]
         P2["Phase 02: PSI Client, NetGuard & Prober<br/><code>internal/netguard/*, internal/psi/*, internal/prober/*</code>"]:::ready
@@ -229,10 +229,10 @@ graph TD
 | Phase | Title | File Plan | Target File Boundaries (Air-Gapped) | Parallel Wave | Status |
 |---|---|---|---|---|---|
 | **Phase 01** | Foundation & Contract Freeze | `phase-01-foundation-and-contract.md` | `go.mod`, `go.sum`, `internal/contract/{report,report_test,contract_test,psiraw,probe,clock,constants,errors}.go` | **Wave 1a (blocking)** | ✅ Done (`d2a9416`) |
-| **Phase 01b** | Schema Embed & CLI Skeleton | `phase-01b-contract-embed-and-cli.md` | `internal/contract/{schema,schema_test}.go`, `internal/contract/engine-report.v1.schema.json`, `cmd/velomet/{main,version,version_test}.go` | **Wave 1b (sequential after 01)** | 🟡 Ready |
-| **Phase 02** | PSI Client, NetGuard & Prober | `phase-02-psi-client-and-prober.md` | `internal/netguard/*`, `internal/psi/*`, `internal/prober/*` | **Wave 2A** | 🔲 Blocked by P01 |
-| **Phase 03** | Stack Detector & Normalizer | `phase-03-detector-and-normalizer.md` | `internal/detector/*` (incl. `cases/*.json`), `internal/normalizer/*` | **Wave 2B** | 🔲 Blocked by P01 |
-| **Phase 05** | Output Formatters | `phase-05-formatters.md` | `internal/formatter/*` (incl. `testdata/*`) | **Wave 2C** | 🔲 Blocked by P01 |
+| **Phase 01b** | Schema Embed & CLI Skeleton | `phase-01b-contract-embed-and-cli.md` | `internal/contract/{schema,schema_test}.go`, `internal/contract/engine-report.v1.schema.json`, `cmd/velomet/{main,version,version_test}.go` | **Wave 1b (sequential after 01)** | ✅ Done (`9cba8ce`) |
+| **Phase 02** | PSI Client, NetGuard & Prober | `phase-02-psi-client-and-prober.md` | `internal/netguard/*`, `internal/psi/*`, `internal/prober/*` | **Wave 2A** | 🟡 Ready — Wave 2 unlocked (HG3 PASS) |
+| **Phase 03** | Stack Detector & Normalizer | `phase-03-detector-and-normalizer.md` | `internal/detector/*` (incl. `cases/*.json`), `internal/normalizer/*` | **Wave 2B** | 🟡 Ready — Wave 2 unlocked (HG3 PASS) |
+| **Phase 05** | Output Formatters | `phase-05-formatters.md` | `internal/formatter/*` (incl. `testdata/*`) | **Wave 2C** | 🟡 Ready — Wave 2 unlocked (HG3 PASS) |
 | **Phase 04a** | Packs, Presets & Stack-Pack Snapshot | `phase-04a-packs-and-presets.md` | `internal/packs/*` (`embed.go`, `embed_test.go`, `presets/*.yaml`, `stack-packs.json`, `stack-packs.meta.json`) | **Wave 3a** | 🔲 Blocked by P02+P03 |
 | **Phase 04b** | Rule Engine & Anti-Hallucination Filter | `phase-04b-rules-engine-and-filter.md` | `internal/rules/*` (`engine.go`, `engine_test.go`, `filter.go`, `filter_test.go`) | **Wave 3b (after 04a)** | 🔲 Blocked by P04a |
 | ~~Phase 04~~ | ~~Rule Engine, Packs & MVP Presets~~ | `phase-04-rule-engine-and-presets.md` | **SUPERSEDED** oleh 04a+04b (G1/G3, D12) | — | ⛔ Superseded |
@@ -504,7 +504,7 @@ Sumber: dekomposisi analyst (Puck) atas PDF §1–§5 + pointer skema `engine-re
 | **Hard Gate 1** — Baseline re-audit ≥97% | ✅ **RUN 1 → REJECT (78%)**; RUN 2 (audit editan) → **REJECT**, T1-T8 | Dua putaran audit independen. Putaran 2 mengaudit editan Lead Orchestrator dan menemukan 8 defect tipe (T1-T8) + 2 chunk-split yang ditolak. Semua sudah diterapkan. |
 | **Hard Gate 1B** — Re-audit pasca-revisi | ✅ **PASS (97%)** | Re-audit final independen oleh Bram (`docs/audit/hg1b-bram-audit.md`) → **VERDICT: PASS, 97%**. Semua 4 BLOCKER (G1–G4) + 4 remediasi (G5–G8) ditutup dan diverifikasi: **G1+G3** P04 dipecah → `phase-04a`/`phase-04b`, `filter.go` diberi chunk eksplisit (D12); **G2** P06 dipecah → `phase-06a`/`phase-06b` (D13); **G4** drift confidence P01↔P03 direkonsiliasi, himpunan beku 5→6 nilai + guard test (D14); **G5** daftar freeze §3b dilengkapi (`MetricSavings`, `FieldDistribution`, 6 subtipe `Raw*`); **G6** `TestReportHasNoSecret` bertempat di `phase-06a` `cmd/velomet/run_test.go` (pasangan `TestRedactionOnPSIError` di `phase-02` `psi/client_test.go`); **G7** seam rand injektabel di `psi.Options` + test jitter deterministik; **G8** `Deps` engine dikolapskan ke satu `Clock`. Setiap fase ≤4 chunk / ≤2 file-chunk. **NIT G9–G12 tetap terbuka sebagai polish non-blocking** (di luar scope gate ini). |
 | **Hard Gate 2** — Stop & approval | ✅ **APPROVED** (2026-11-29, oleh CEO — principal Anke) | PRD disetujui pada Hard Gate 2 setelah HG1B PASS 97%. Eksekusi Wave 1 (Phase 01 contract freeze) kini terbuka untuk dispatch. |
-| **Hard Gate 3** — Verifier per wave | 🔲 LOCKED | Tetap terkunci; dibuka per-wave hanya oleh verifier pada tiap wave eksekusi (bukan oleh approval Gate 2). |
+| **Hard Gate 3** — Verifier per wave | ✅ **PASS(100%) — Wave 1** (Phase 01 + Phase 01b) | Independent verifier: 16-item matrix, all functional checks green (build, vet, race, determinism, contract 100%/cmd 95% coverage, exit taxonomy 0/2, freeze integrity, dep minimalism, leak scan). Initial verdict REJECT on two hygiene-only blockers — B1 plaintext credential `.claude/settings.json.bak` (deleted; `git log -S` confirms never in history) and B2 phase uncommitted (resolved by `9cba8ce`). Re-verification → PASS(100%). Wave 2 now unlocked. |
 
 > **2026-11-29 — Hard Gate 2 approval stamp:** Blocker **G1–G8 semuanya TERTUTUP** dan diverifikasi oleh re-audit independen Bram (HG1B PASS 97%). NIT **G9–G12 tetap terbuka sebagai polish non-blocking** dan tidak menghalangi eksekusi. PRD **APPROVED** oleh CEO (principal Anke) pada Hard Gate 2. Milestone berikutnya: Wave 1 execution dispatch (Phase 01 contract freeze) → Hard Gate 3 per-wave verifier.
 
@@ -532,3 +532,34 @@ Sumber: dekomposisi analyst (Puck) atas PDF §1–§5 + pointer skema `engine-re
 | X3 | Presedensi BYOK kontradiktif; `PSI_API_KEY` hilang dari flag surface | REMEDIATION | D6 dipertegas jadi satu urutan |
 
 **Deviasi orkestrasi (tetap dicatat):** upaya pertama architect (`daan-architect`) dihentikan pada SLA 16 menit tanpa satu pun output. DAG versi pertama disusun Lead Orchestrator dari laporan 4 spesialis, dan audit inilah yang membuktikan biayanya: 78% vs 92% yang diklaim. Run 2 menggantikan proses, bukan hasilnya — DAG tetap sama secara topologi, yang berubah adalah kelengkapan kontrak dan kepemilikan file.
+
+### Audit Trail — Hard Gate 3 Wave 1 (`9cba8ce`)
+
+**Scope:** Wave 1 = Phase 01 (`d2a9416` contract freeze) + Phase 01b (`9cba8ce` schema embed & CLI skeleton).
+**Verifier:** independen, 16-item matrix.
+**Final verdict:** `PASS(100%)` setelah targeted re-verification.
+
+**Bukti fungsional (semua hijau sebelum verdict final):**
+
+| Item | Evidence |
+|---|---|
+| Coverage | `internal/contract` 100.0%, `cmd/velomet` 95.0% |
+| Test suite | 19 pass, 0 skip; `-race` clean |
+| Static checks | `gofmt` clean, `go vet` clean |
+| Binary | 1,413,272 B (1.35 MB) — jauh di bawah KPI 18 MB |
+| Schema integrity | output `schema` byte-identical dengan `schemas/engine-report.v1.schema.json`; mirror `diff` kosong |
+| Exit taxonomy | hanya 0 dan 2 (sesuai D4; exit 1 reserved) |
+| Dep minimalism | tepat 3 direct deps |
+
+**Blocker awal (verdict pertama `REJECT`, keduanya hygiene-only, bukan fungsional):**
+
+| # | Blocker | Closure Evidence |
+|---|---|---|
+| B1 | Plaintext credential `.claude/settings.json.bak` | File dihapus; `git log -S` kosong → dikonfirmasi tidak pernah masuk git history |
+| B2 | Phase 01b belum di-commit | Diselesaikan via `9cba8ce` (code, 6 file, 612 insertions) |
+
+**Commit chain:**
+- `9cba8ce` — `feat(contract): embed engine report schema and add cli skeleton [phase-01b]` (kode: `internal/contract/schema.go`, schema mirror, `schema_test.go`, `cmd/velomet/{main,version,version_test}.go`).
+- `78dc7ca` — `docs(plans): reconcile velomet-core MVP [phase-01b]` (bookkeeping checkbox plan-file).
+
+**Status:** Hard Gate 3 Wave 1 `PASS(100%)`; Wave 2 unlocked (Phase 02, Phase 03, Phase 05 siap diparalelkan).
