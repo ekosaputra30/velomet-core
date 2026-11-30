@@ -6,7 +6,7 @@
 **Authoring CLI:** `claude`
 **Current Version:** `0.0.0`
 **Target Release Version:** `0.1.0` (MINOR — first public MVP release of the PSI-to-framework-recommendation engine)
-**Status:** 🟢 APPROVED — Hard Gate 1B PASS 97%, Hard Gate 2 approved (2/9 PHASES COMPLETED: Phase 01 ✅ d2a9416, Phase 01b ✅ 9cba8ce; Phase 01c 🔲 authored, not yet executed) — Wave 2 RE-LOCKED pending HG3 Phase 01c
+**Status:** 🟢 APPROVED — Hard Gate 1B PASS 97%, Hard Gate 2 approved (2/9 PHASES COMPLETED: Phase 01 ✅ d2a9416, Phase 01b ✅ 9cba8ce; Phase 01c 🟡 executed — Group A green, Group B deferred to CI runner) — Wave 2 RE-LOCKED pending HG3 Wave 1c
 **Target Delivery:** Multi-Phase Modular Architecture, 4 execution waves
 **Confidence Score:** 97% (Hard Gate 1B final re-audit by independent auditor Bram: **VERDICT: PASS**; G1–G8 all closed. Historical trail: an earlier 78% from audit `daan-audit-2` REJECT and a still-earlier retracted self-assigned 97% both predate this independently-audited 97% — see §12.)
 **Baseline Audit Reference:** Tidak ada laporan audit formal. Baseline ground-truth = [`docs/master-prd-blueprint-velomet-core.pdf`](../../docs/master-prd-blueprint-velomet-core.pdf) (4 hlm, §1–§5) + probe disk langsung 2026-11-29 (0 file `*.go`, Kanban kosong, `go.mod` berisi cobra + modernc/sqlite, `web/` hanya `package.json`).
@@ -235,7 +235,7 @@ graph TD
 |---|---|---|---|---|---|
 | **Phase 01** | Foundation & Contract Freeze | `phase-01-foundation-and-contract.md` | `go.mod`, `go.sum`, `internal/contract/{report,report_test,contract_test,psiraw,probe,clock,constants,errors}.go` | **Wave 1a (blocking)** | ✅ Done (`d2a9416`) |
 | **Phase 01b** | Schema Embed & CLI Skeleton | `phase-01b-contract-embed-and-cli.md` | `internal/contract/{schema,schema_test}.go`, `internal/contract/engine-report.v1.schema.json`, `cmd/velomet/{main,version,version_test}.go` | **Wave 1b (sequential after 01)** | ✅ Done (`9cba8ce`) |
-| **Phase 01c** | Repo Tooling Gate | `phase-01c-repo-tooling-gate.md` | `.github/workflows/ci.yml`, `.golangci.yml`, `justfile`, `.editorconfig` | **Wave 1c (after 01b)** | 🟡 Authored — awaiting dispatch |
+| **Phase 01c** | Repo Tooling Gate | `phase-01c-repo-tooling-gate.md` | `.github/workflows/ci.yml`, `.golangci.yml`, `justfile`, `.editorconfig` | **Wave 1c (after 01b)** | 🟡 Executed — awaiting HG3 Wave 1c verifier |
 | **Phase 02** | PSI Client, NetGuard & Prober | `phase-02-psi-client-and-prober.md` | `internal/netguard/*`, `internal/psi/*`, `internal/prober/*` | **Wave 2A** | 🔲 Blocked by P01c (Wave 2 re-locked pending HG3 01c) |
 | **Phase 03** | Stack Detector & Normalizer | `phase-03-detector-and-normalizer.md` | `internal/detector/*` (incl. `cases/*.json`), `internal/normalizer/*` | **Wave 2B** | 🔲 Blocked by P01c (Wave 2 re-locked pending HG3 01c) |
 | **Phase 05** | Output Formatters | `phase-05-formatters.md` | `internal/formatter/*` (incl. `testdata/*`) | **Wave 2C** | 🔲 Blocked by P01c (Wave 2 re-locked pending HG3 01c) |

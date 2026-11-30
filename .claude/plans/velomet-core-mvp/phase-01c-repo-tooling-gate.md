@@ -5,8 +5,8 @@
 **Parallel Wave:** Wave 1c (sequential setelah Phase 01b; **blocking** untuk Wave 2)
 **Author:** Daan Soedirman (architect, Divisi 1) & Anke van der Meer
 **Authoring CLI:** `claude`
-**Status:** 🟡 Ready
-**Completed Date:** –
+**Status:** 🟢 Executed (Group A green; Group B deferred to CI runner)
+**Completed Date:** 2026-12-01 (UTC+8)
 **Created:** 2026-12-01 (UTC+8)
 **Duration:** –
 
@@ -21,10 +21,10 @@ Menutup celah tooling: memberi repo **gate kualitas yang dapat dieksekusi sejak 
 **Mengapa fase ini ada.** `index.md` §5 (blast-radius tree), seluruh daftar chunk §5b di setiap fase, dan matriks §8 tidak pernah memberi pemilik untuk `.golangci.yml`, `justfile`, maupun `.editorconfig`. `ci.yml` sendiri sempat diklaim `phase-06b:15` (Chunk 2), tetapi itu berarti gate kualitas baru hidup di Wave 4 — tiga wave eksekusi berjalan tanpa lint, tanpa race test, tanpa vet di CI. Fase 01c memindahkan **kepemilikan** `ci.yml` ke Wave 1c selagi `release.yml` tetap milik `phase-06b`.
 
 - **In-Scope**:
-  - [ ] `.github/workflows/ci.yml` — vet + gofmt + golangci-lint + `go test -race` + static build, dengan `CGO_ENABLED=0` **hanya** di langkah build (C1).
-  - [ ] `.golangci.yml` — konfigurasi deterministik untuk `golangci-lint run`.
-  - [ ] `justfile` — target `fmt`, `vet`, `lint`, `test`, `race`, `build`, `clean`, plus `dev` stub eksplisit.
-  - [ ] `.editorconfig` — tab-for-Go, 2-space YAML/JSON, UTF-8, final newline.
+  - [x] `.github/workflows/ci.yml` — vet + gofmt + golangci-lint + `go test -race` + static build, dengan `CGO_ENABLED=0` **hanya** di langkah build (C1).
+  - [x] `.golangci.yml` — konfigurasi deterministik untuk `golangci-lint run`.
+  - [x] `justfile` — target `fmt`, `vet`, `lint`, `test`, `race`, `build`, `clean`, plus `dev` stub eksplisit.
+  - [x] `.editorconfig` — tab-for-Go, 2-space YAML/JSON, UTF-8, final newline.
 - **Out-of-Scope**:
   - `.github/workflows/release.yml` (tetap milik `phase-06b` C2).
   - `web/` dan `biome.json` (tetap dihapus di Phase 06; blast radius git terpisah).
@@ -211,20 +211,20 @@ Tidak ada file test Go yang diciptakan di fase ini.
 DoD dipisah **tegas** menjadi dua grup. Host memiliki `go`, `git`, `python3`; **tidak** memiliki `just`, `golangci-lint`, `actionlint` (terverifikasi via `which`). Verifier **dilarang** menandai gate PASS atas langkah Group B yang belum tereksekusi.
 
 **Group A — terverifikasi lokal (semua wajib lulus):**
-- [ ] `.github/workflows/ci.yml` eksis dan ter-parse: `python3 -c "import yaml,sys; yaml.safe_load(open('.github/workflows/ci.yml'))"` keluar 0.
-- [ ] `.golangci.yml` eksis dan ter-parse YAML dengan metode yang sama.
-- [ ] `justfile` eksis dan memuat 8 nama target (`fmt`, `vet`, `lint`, `test`, `race`, `build`, `clean`, `dev`) — assertion substitusi karena sintaks recipe justfile bukan YAML; `just --list` ditunda ke Group B.
-- [ ] `.editorconfig` eksis dan memuat `root = true`.
-- [ ] `go vet ./...` bersih.
-- [ ] `go build ./...` bersih.
-- [ ] `go test -race ./...` hijau (membuktikan langkah test CI akan bekerja).
-- [ ] `gofmt -l .` tidak menghasilkan output.
-- [ ] Tidak ada file di repo yang menaruh `CGO_ENABLED=0` di level job/workflow (assertion grep: hanya di dalam blok step build).
+- [x] `.github/workflows/ci.yml` eksis dan ter-parse: `python3 -c "import yaml,sys; yaml.safe_load(open('.github/workflows/ci.yml'))"` keluar 0.
+- [x] `.golangci.yml` eksis dan ter-parse YAML dengan metode yang sama.
+- [x] `justfile` eksis dan memuat 8 nama target (`fmt`, `vet`, `lint`, `test`, `race`, `build`, `clean`, `dev`) — assertion substitusi karena sintaks recipe justfile bukan YAML; `just --list` ditunda ke Group B.
+- [x] `.editorconfig` eksis dan memuat `root = true`.
+- [x] `go vet ./...` bersih.
+- [x] `go build ./...` bersih.
+- [x] `go test -race ./...` hijau (membuktikan langkah test CI akan bekerja).
+- [x] `gofmt -l .` tidak menghasilkan output.
+- [x] Tidak ada file di repo yang menaruh `CGO_ENABLED=0` di level job/workflow (assertion grep: hanya di dalam blok step build).
 
 **Group B — ditunda ke CI runner (BUKAN bagian gate fase ini):**
 - `golangci-lint run` — binary absen di host; dipasang oleh action di runner.
 - `just test` — binary absen di host.
 - `actionlint` — binary absen di host dan sengaja tidak ditambahkan (C4).
 
-- [ ] Tidak ada file `.go`, `internal/**`, atau `cmd/**` yang dibuat/diubah fase ini.
+- [x] Tidak ada file `.go`, `internal/**`, atau `cmd/**` yang dibuat/diubah fase ini.
 - [ ] Atomic commit: `chore(build): add ci gate, golangci config, justfile and editorconfig [phase-01c]`.
