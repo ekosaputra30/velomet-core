@@ -19,11 +19,11 @@ Menutup paruh kedua Wave 1: schema yang bisa di-embed ke binary, dan kerangka CL
 **Alasan fase ini terpisah dari Phase 01** (keputusan D11, `index.md` §1): P9 membatasi ≤4 chunk per fase dan ≤2 file per chunk. Kontrak inti saja sudah menghabiskan 4 chunk. Menyatukan schema embed + CLI skeleton ke dalamnya menghasilkan 7 chunk dan melanggar aturan yang mengatur seluruh DAG. Auditor independen (`daan-audit-2`) menolak tumpukan 7-chunk dan merekomendasikan pemisahan ini. Wave 2 tetap terkunci sampai Phase 01 **dan** 01b keduanya PASS Hard Gate 3.
 
 - **In-Scope**:
-  - [ ] `internal/contract/engine-report.v1.schema.json` — salinan mirror dari `schemas/`, dibuat dengan `cp`, **tidak pernah** ditulis tangan.
-  - [ ] `internal/contract/schema.go` — `//go:embed` salinan itu, plus aksesor `SchemaJSON() []byte`.
-  - [ ] `internal/contract/schema_test.go` — membuktikan salinan byte-identik dengan sumber kanonik.
-  - [ ] `cmd/velomet/main.go` — entrypoint, dispatch subcommand (`analyze`/`version`/`schema`), stub `analyze` → `E_NOT_IMPLEMENTED` exit 2.
-  - [ ] `cmd/velomet/version.go` + `version_test.go` — banner ASCII, metadata build.
+  - [x] `internal/contract/engine-report.v1.schema.json` — salinan mirror dari `schemas/`, dibuat dengan `cp`, **tidak pernah** ditulis tangan.
+  - [x] `internal/contract/schema.go` — `//go:embed` salinan itu, plus aksesor `SchemaJSON() []byte`.
+  - [x] `internal/contract/schema_test.go` — membuktikan salinan byte-identik dengan sumber kanonik.
+  - [x] `cmd/velomet/main.go` — entrypoint, dispatch subcommand (`analyze`/`version`/`schema`), stub `analyze` → `E_NOT_IMPLEMENTED` exit 2.
+  - [x] `cmd/velomet/version.go` + `version_test.go` — banner ASCII, metadata build.
 - **Out-of-Scope**:
   - Logika `analyze` sebenarnya (Phase 06; P06 akan **[AMEND]** `main.go` dan `version.go`).
   - Validasi schema runtime (Phase 01 sudah memuat validator test-only).
@@ -156,14 +156,14 @@ func TestSchemaMirrorMatchesCanonical(t *testing.T) {
 
 ## ✅ 6. Definition of Done (DoD) Checklist
 
-- [ ] `TestSchemaMirrorMatchesCanonical` ditulis lebih dulu dan terbukti GAGAL (TDD RED).
-- [ ] Salinan schema dibuat dengan `cp`; `diff schemas/engine-report.v1.schema.json internal/contract/engine-report.v1.schema.json` kosong.
-- [ ] `go build ./...` hijau dengan `CGO_ENABLED=0`.
-- [ ] `go test ./internal/contract/... ./cmd/...` 100% pass, 0 skip.
-- [ ] `velomet version` mencetak banner ASCII-only (semua byte < 0x80) + 5 baris metadata.
-- [ ] `velomet schema` memancarkan byte identik dengan `contract.SchemaJSON()`, exit 0.
-- [ ] `velomet analyze` → `E_NOT_IMPLEMENTED`, exit 2; `velomet bogus` → exit 2.
-- [ ] `gofmt -l .` kosong; `go vet ./...` bersih; `golangci-lint run` 0 issue.
-- [ ] `grep -rn "time.Now()\|os.Getenv" internal/contract/` → 0 hasil.
-- [ ] Tidak ada file di luar batas air-gapped fase ini.
-- [ ] Atomic commit: `feat(contract): embed engine report schema and add cli skeleton [phase-01b]`.
+- [x] `TestSchemaMirrorMatchesCanonical` ditulis lebih dulu dan terbukti GAGAL (TDD RED).
+- [x] Salinan schema dibuat dengan `cp`; `diff schemas/engine-report.v1.schema.json internal/contract/engine-report.v1.schema.json` kosong.
+- [x] `go build ./...` hijau dengan `CGO_ENABLED=0`.
+- [x] `go test ./internal/contract/... ./cmd/...` 100% pass, 0 skip.
+- [x] `velomet version` mencetak banner ASCII-only (semua byte < 0x80) + 5 baris metadata.
+- [x] `velomet schema` memancarkan byte identik dengan `contract.SchemaJSON()`, exit 0.
+- [x] `velomet analyze` → `E_NOT_IMPLEMENTED`, exit 2; `velomet bogus` → exit 2.
+- [x] `gofmt -l .` kosong; `go vet ./...` bersih; `golangci-lint run` 0 issue.
+- [x] `grep -rn "time.Now()\|os.Getenv" internal/contract/` → 0 hasil.
+- [x] Tidak ada file di luar batas air-gapped fase ini.
+- [x] Atomic commit: `feat(contract): embed engine report schema and add cli skeleton [phase-01b]`.
