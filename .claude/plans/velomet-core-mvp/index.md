@@ -6,16 +6,16 @@
 **Authoring CLI:** `claude`
 **Current Version:** `0.0.0`
 **Target Release Version:** `0.1.0` (MINOR — first public MVP release of the PSI-to-framework-recommendation engine)
-**Status:** 🟢 APPROVED — Hard Gate 1B PASS 97%, Hard Gate 2 approved (2/8 PHASES COMPLETED: Phase 01 ✅ Done d2a9416, Phase 01b ✅ Done 9cba8ce)
+**Status:** 🟢 APPROVED — Hard Gate 1B PASS 97%, Hard Gate 2 approved (2/9 PHASES COMPLETED: Phase 01 ✅ d2a9416, Phase 01b ✅ 9cba8ce; Phase 01c 🔲 authored, not yet executed) — Wave 2 RE-LOCKED pending HG3 Phase 01c
 **Target Delivery:** Multi-Phase Modular Architecture, 4 execution waves
 **Confidence Score:** 97% (Hard Gate 1B final re-audit by independent auditor Bram: **VERDICT: PASS**; G1–G8 all closed. Historical trail: an earlier 78% from audit `daan-audit-2` REJECT and a still-earlier retracted self-assigned 97% both predate this independently-audited 97% — see §12.)
 **Baseline Audit Reference:** Tidak ada laporan audit formal. Baseline ground-truth = [`docs/master-prd-blueprint-velomet-core.pdf`](../../docs/master-prd-blueprint-velomet-core.pdf) (4 hlm, §1–§5) + probe disk langsung 2026-11-29 (0 file `*.go`, Kanban kosong, `go.mod` berisi cobra + modernc/sqlite, `web/` hanya `package.json`).
 **Created:** 2026-11-29 09:34 (UTC+8)
 **Completed Date:** –
 **Duration:** –
-**Last Updated:** 2026-12-01 (Phase 01b completed `9cba8ce`; Hard Gate 3 Wave 1 PASS 100%; Wave 2 unlocked)
+**Last Updated:** 2026-12-01 (Phase 01c inserted by revision D15; critic verdict REJECT on the original pull-forward proposal superseded by a minimal-diff scope)
 **Verification Verdict:** ✅ PASS — Hard Gate 1B final re-audit by independent auditor Bram scored 97% (**VERDICT: PASS**); blockers G1–G4 and remediations G5–G8 all closed. Hard Gate 2 **APPROVED** 2026-11-29 by CEO (Anke's principal). Autoritas isi: 5 laporan spesialis (analyst, architect-ABORTED, security, test-engineer, ui-designer) + 4 keputusan scope terkunci dari user + HG1B audit artifact [`docs/audit/hg1b-bram-audit.md`](../../docs/audit/hg1b-bram-audit.md).
-**Next Milestone:** Wave 2 dispatch (Phase 02 PSI client + NetGuard + Prober, Phase 03 Detector + Normalizer, Phase 05 Formatters — all three parallel and now unblocked)
+**Next Milestone:** Phase 01c dispatch (CI gate + tooling contract, 2 chunk), then HG3 verifier for Wave 1c; Wave 2 (Phase 02, 03, 05) stays locked until HG3 01c PASS(100%)
 **Primary Keywords:** `velomet`, `psi-api-v5`, `engine-report`, `framework-detection`, `ssrf-guard`, `recommendation-engine`, `stack-packs`, `byok`
 
 ---
@@ -52,6 +52,9 @@
 | D12 | **Wave 3 dipecah: Phase 04a (packs: embed + 4 preset YAML + stack-packs snapshot + meta) + Phase 04b (rule engine + filter).** `phase-04` lama = 6 chunk (satu chunk 4 file) → melanggar P9; preseden D11 diterapkan. `filter.go`/`filter_test.go` yatim diberi chunk eksplisit di 04b (G3) | Menutup G1+G3 audit Bram HG1B |
 | D13 | **Wave 4 dipecah: Phase 06a (engine orchestration + CLI wiring incl. AMEND D9) + Phase 06b (fixtures + E2E + release + docs/hygiene).** `phase-06` lama = 6 chunk / ~16 file → melanggar P9 | Menutup G2 audit Bram HG1B |
 | D14 | **Himpunan confidence beku diperluas 5→6 nilai `{1.00,0.95,0.90,0.85,0.70,0.50}`; confidence per-sinyal (bukan per-source).** `constants.go` tetap SSOT; P03 menambah guard `TestConfidenceValuesInFrozenSet` | Menutup drift P01↔P03 (G4); mempertahankan gradasi akurasi detektor |
+| D15 | **Phase 01c (Repo Tooling Gate) disisipkan di antara 01b dan Wave 2; 2 chunk, kepemilikan tunggal atas 4 artefak toolchain yang sebelumnya yatim di seluruh PRD:** `.github/workflows/ci.yml`, `.golangci.yml`, `justfile`, `.editorconfig`. **`phase-06b` TIDAK diubah** (tetap 4 chunk: fixtures/E2E, `release.yml`, `README`+`CHANGELOG`, hygiene). Rasional `web/`/`biome.json` tetap dihapus di Phase 06 (`phase-01:32`, `phase-06b:41`) sehingga kedua pernyataan itu tetap akurat dan **tidak** disunting. Gate lokal 01c dibatasi pada assertion yang dapat dieksekusi host (lihat DoD); `golangci-lint`/`just`/`actionlint` diverifikasi di CI runner, bukan di gate. | Menutup 3 artefak yatim + memberi repo gate kualitas sejak Wave 1 tanpa memicu pelanggaran P9 baru (proposal awal 5 chunk = REJECT oleh critic) |
+
+> **Catatan revisi D15 (2026-12-01).** Proposal awal untuk fase ini — menarik chunk 2/3/4 `phase-06b` maju ke Wave 1 sebagai satu fase "repo tooling" — diajukan ke critic (Thijs Hendrawan) dan dikembalikan dengan `VERDICT: REJECT`. Dua cacat **BLOCKING**: (a) pemetaan itu menghasilkan minimum **5 chunk** untuk 01c di bawah homogenitas domain yang ketat, melewati plafon 4 chunk P9; (b) proposal tidak memuat **satu pun unit chunk §5b**, sehingga tidak dapat di-dispatch di bawah Fail-Closed 4-anchor. Tiga kesalahan bukti **MAJOR**: (a) `just` diatribusikan ke `CLAUDE.md` padahal `CLAUDE.md` tidak memuat `just` — mandat `just` hidup di `.agents/rules/investigation-protocol.md:43-50`; (b) `README.md` dilabeli `[NEW]` padahal `HEAD` sudah memuat README 38-byte (`git show HEAD:README.md | wc -c` → 38); (c) rasional pembalikan (`web/`/`biome.json` dihapus di Phase 06, bukan Phase 01) ada di **dua** tempat — `phase-01-foundation-and-contract.md:32` **dan** `phase-06b-fixtures-e2e-release.md:41`. Proposal itu juga memunculkan dua cacat CI yang harus dihindari fase ini: `CGO_ENABLED=0` **tidak kompatibel** dengan `go test -race`, dan `./internal/test/...` merah sampai Phase 06b mendarat. Scope kemudian dipersempit ke opsi minimal-diff atas arahan user — di bawah opsi ini `web/`/`biome.json` tidak pernah pindah dan pertanyaan pembalikan larut dengan sendirinya.
 
 ---
 
@@ -182,11 +185,12 @@ graph TD
     subgraph W1 ["Wave 1 — Contract Freeze (blocking)"]
         P1["Phase 01: Contract Core<br/><code>internal/contract/{report,psiraw,probe,clock,constants,errors}.go, go.mod</code>"]:::done
         P1b["Phase 01b: Schema Embed & CLI<br/><code>internal/contract/schema.go + mirror, cmd/velomet/{main,version}.go</code>"]:::done
+        P1c["Phase 01c: Repo Tooling Gate<br/><code>.github/workflows/ci.yml, .golangci.yml, justfile, .editorconfig</code>"]:::ready
     end
     subgraph W2 ["Wave 2 — Parallel Air-Gapped Tracks"]
-        P2["Phase 02: PSI Client, NetGuard & Prober<br/><code>internal/netguard/*, internal/psi/*, internal/prober/*</code>"]:::ready
-        P3["Phase 03: Detector & Normalizer<br/><code>internal/detector/*, internal/normalizer/*</code>"]:::ready
-        P5["Phase 05: Formatters<br/><code>internal/formatter/*</code>"]:::ready
+        P2["Phase 02: PSI Client, NetGuard & Prober<br/><code>internal/netguard/*, internal/psi/*, internal/prober/*</code>"]:::gate
+        P3["Phase 03: Detector & Normalizer<br/><code>internal/detector/*, internal/normalizer/*</code>"]:::gate
+        P5["Phase 05: Formatters<br/><code>internal/formatter/*</code>"]:::gate
     end
     subgraph W3 ["Wave 3 — Rules & Packs (sequential: 04a -> 04b)"]
         P4a["Phase 04a: Packs & Presets<br/><code>internal/packs/*</code>"]:::ready
@@ -201,9 +205,10 @@ graph TD
     end
 
     P1 --> P1b
-    P1b --> P2
-    P1b --> P3
-    P1b --> P5
+    P1b --> P1c
+    P1c --> P2
+    P1c --> P3
+    P1c --> P5
     P2 --> P4a
     P3 --> P4a
     P4a --> P4b
@@ -230,17 +235,20 @@ graph TD
 |---|---|---|---|---|---|
 | **Phase 01** | Foundation & Contract Freeze | `phase-01-foundation-and-contract.md` | `go.mod`, `go.sum`, `internal/contract/{report,report_test,contract_test,psiraw,probe,clock,constants,errors}.go` | **Wave 1a (blocking)** | ✅ Done (`d2a9416`) |
 | **Phase 01b** | Schema Embed & CLI Skeleton | `phase-01b-contract-embed-and-cli.md` | `internal/contract/{schema,schema_test}.go`, `internal/contract/engine-report.v1.schema.json`, `cmd/velomet/{main,version,version_test}.go` | **Wave 1b (sequential after 01)** | ✅ Done (`9cba8ce`) |
-| **Phase 02** | PSI Client, NetGuard & Prober | `phase-02-psi-client-and-prober.md` | `internal/netguard/*`, `internal/psi/*`, `internal/prober/*` | **Wave 2A** | 🟡 Ready — Wave 2 unlocked (HG3 PASS) |
-| **Phase 03** | Stack Detector & Normalizer | `phase-03-detector-and-normalizer.md` | `internal/detector/*` (incl. `cases/*.json`), `internal/normalizer/*` | **Wave 2B** | 🟡 Ready — Wave 2 unlocked (HG3 PASS) |
-| **Phase 05** | Output Formatters | `phase-05-formatters.md` | `internal/formatter/*` (incl. `testdata/*`) | **Wave 2C** | 🟡 Ready — Wave 2 unlocked (HG3 PASS) |
+| **Phase 01c** | Repo Tooling Gate | `phase-01c-repo-tooling-gate.md` | `.github/workflows/ci.yml`, `.golangci.yml`, `justfile`, `.editorconfig` | **Wave 1c (after 01b)** | 🟡 Authored — awaiting dispatch |
+| **Phase 02** | PSI Client, NetGuard & Prober | `phase-02-psi-client-and-prober.md` | `internal/netguard/*`, `internal/psi/*`, `internal/prober/*` | **Wave 2A** | 🔲 Blocked by P01c (Wave 2 re-locked pending HG3 01c) |
+| **Phase 03** | Stack Detector & Normalizer | `phase-03-detector-and-normalizer.md` | `internal/detector/*` (incl. `cases/*.json`), `internal/normalizer/*` | **Wave 2B** | 🔲 Blocked by P01c (Wave 2 re-locked pending HG3 01c) |
+| **Phase 05** | Output Formatters | `phase-05-formatters.md` | `internal/formatter/*` (incl. `testdata/*`) | **Wave 2C** | 🔲 Blocked by P01c (Wave 2 re-locked pending HG3 01c) |
 | **Phase 04a** | Packs, Presets & Stack-Pack Snapshot | `phase-04a-packs-and-presets.md` | `internal/packs/*` (`embed.go`, `embed_test.go`, `presets/*.yaml`, `stack-packs.json`, `stack-packs.meta.json`) | **Wave 3a** | 🔲 Blocked by P02+P03 |
 | **Phase 04b** | Rule Engine & Anti-Hallucination Filter | `phase-04b-rules-engine-and-filter.md` | `internal/rules/*` (`engine.go`, `engine_test.go`, `filter.go`, `filter_test.go`) | **Wave 3b (after 04a)** | 🔲 Blocked by P04a |
 | ~~Phase 04~~ | ~~Rule Engine, Packs & MVP Presets~~ | `phase-04-rule-engine-and-presets.md` | **SUPERSEDED** oleh 04a+04b (G1/G3, D12) | — | ⛔ Superseded |
 | **Phase 06a** | Engine Orchestration & CLI Wiring | `phase-06a-engine-and-cli-wiring.md` | `internal/engine/*`, `cmd/velomet/analyze.go`, `cmd/velomet/run.go`, `cmd/velomet/run_test.go`, `cmd/velomet/main.go` **[AMEND]**, `cmd/velomet/version.go` **[AMEND]** | **Wave 4a** | 🔲 Blocked by P04b+P05 |
-| **Phase 06b** | Fixtures, E2E, Release & Repo Hygiene | `phase-06b-fixtures-e2e-release.md` | `internal/test/fixtures/*`, `internal/test/e2e_test.go`, `.github/workflows/release.yml`, `.github/workflows/ci.yml`, `README.md`, `CHANGELOG.md`, `biome.json` **[DELETE]**, `CLAUDE.md` **[AMEND]**, `web/` **[DELETE]** | **Wave 4b (after 06a)** | 🔲 Blocked by P06a |
+| **Phase 06b** | Fixtures, E2E, Release & Repo Hygiene | `phase-06b-fixtures-e2e-release.md` | `internal/test/fixtures/*`, `internal/test/e2e_test.go`, `.github/workflows/release.yml`, `README.md`, `CHANGELOG.md`, `biome.json` **[DELETE]**, `CLAUDE.md` **[AMEND]**, `web/` **[DELETE]** | **Wave 4b (after 06a)** | 🔲 Blocked by P06a |
 | ~~Phase 06~~ | ~~Engine Wiring, E2E & Release~~ | `phase-06-engine-integration-release.md` | **SUPERSEDED** oleh 06a+06b (G2, D13) | — | ⛔ Superseded |
 
 **Aturan AMEND eksplisit:** hanya dua file Phase 01 yang boleh disentuh Phase 06 `cmd/velomet/main.go` dan `cmd/velomet/version.go`, dan hanya untuk (a) mengganti stub `analyze` dengan dispatch ke `run()`, (b) menaikkan metadata versi ke `0.1.0`. Tidak ada file `internal/contract/*` yang boleh disentuh setelah Wave 1. Pelanggaran = Hard Gate 3 REJECT.
+
+**Kepemilikan workflow (D15):** `.github/workflows/ci.yml` dipindahkan ke kepemilikan Phase 01c oleh D15; `phase-06b` tetap 4 chunk dan kini hanya memiliki `release.yml` dari domain workflow. `phase-06b:15` (Chunk 2) masih menyebut `ci.yml` — itu akan direkonsiliasi saat 06b dieksekusi, bukan sekarang (file `phase-06b` berada di luar batas revisi ini).
 
 **Catatan penomoran:** dokumen file memakai nomor fase; pipeline eksekusi memakai wave. Phase 05 dieksekusi di Wave 2 meski bernomor lebih besar — penomoran mengikuti urutan logis PDF §5, wave mengikuti DAG.
 
@@ -252,6 +260,9 @@ graph TD
 velomet-core/
 ├── go.mod                                          # [MODIFIED] hapus cobra + modernc/sqlite; go 1.23; +x/net +yaml.v3
 ├── go.sum                                          # [MODIFIED] regenerasi
+├── .golangci.yml                                   # [NEW] P01c: config deterministik untuk `golangci-lint run`
+├── justfile                                        # [NEW] P01c: fmt/vet/lint/test/race/build/clean + `dev` stub
+├── .editorconfig                                   # [NEW] P01c: tab-for-Go, 2-space YAML/JSON, UTF-8, final newline
 ├── internal/
 │   ├── contract/
 │   │   ├── report.go                               # [NEW] P01: EngineReport + sub-tipe + MetricSavings struct
@@ -328,9 +339,9 @@ velomet-core/
 ├── web/                                            # [DELETED] scaffold React tanpa src; D2, defer v0.2+
 ├── biome.json                                      # [DELETED] yatim setelah web/ hilang; tidak ada package.json
 ├── CLAUDE.md                                       # [AMEND] hapus `npm test`/`biome check` dari toolchain
-└── .github/workflows/                             # [P06b] domain release
-    ├── release.yml                                 # [NEW] P06b-C2: cross-compile static binary + publish schema
-    └── ci.yml                                      # [NEW] P06b-C2: go vet, golangci-lint, go test -race
+└── .github/workflows/                             # [P01c] ci.yml (Wave 1c) + [P06b] release.yml (Wave 4b)
+    ├── ci.yml                                    # [NEW] P01c: go vet, gofmt, golangci-lint, go test -race ./..., static build
+    └── release.yml                               # [NEW] P06b-C2: cross-compile static binary + publish schema
 ```
 
 ---
@@ -410,6 +421,7 @@ velomet-core/
 | Wave & Phase | Input Artefak | Tindakan Eksekusi Agen | Output & Bukti Terverifikasi |
 |---|---|---|---|
 | **W1 · Phase 01** | `schemas/engine-report.v1.schema.json`, PDF §2, D1/D3/D4 | TDD RGR: tulis `report_test.go` gagal → implementasi `internal/contract/*` + `clock.go` + `schema.go`; tulis ulang `go.mod` | `go build ./...` hijau; `go test ./internal/contract/...` 100% pass; `gofmt -l` kosong; `go list -m` = x/net, yaml.v3, jsonschema/v6 |
+| **W1c · Phase 01c** | `go.mod`, `CLAUDE.md` toolchain line, `.agents/rules/workflow-ssot.md` §P9 | Tulis `ci.yml` + `.golangci.yml` + `justfile` + `.editorconfig`; jalankan seluruh assertion Group A | `yaml.safe_load` exit 0 pada kedua YAML; `go vet`/`go build`/`go test -race ./...` hijau; `gofmt -l` kosong; nol referensi `CGO_ENABLED=0` di level job/workflow |
 | **W2A · Phase 02** | tipe beku `contract/psiraw.go`, `contract/probe.go` | TDD RGR netguard → psi → backoff → prober | `go test -race ./internal/netguard/... ./internal/psi/... ./internal/prober/...` hijau; SSRF matrix 100%; nol dial jaringan di unit test |
 | **W2B · Phase 03** | tipe beku `contract/psiraw.go`, fixture `psi_*.json` | TDD RGR detector → normalizer | `go test -race ./internal/detector/... ./internal/normalizer/...` hijau; 6/6 fixture terklasifikasi |
 | **W2C · Phase 05** | tipe beku `contract/report.go`, golden lokal `formatter/testdata/` | TDD RGR json → pretty → markdown (golden first) | `go test -count=50 ./internal/formatter/...` hijau; NO_COLOR byte-identity; tidak menulis ke `internal/test/fixtures/` |
@@ -505,6 +517,7 @@ Sumber: dekomposisi analyst (Puck) atas PDF §1–§5 + pointer skema `engine-re
 | **Hard Gate 1B** — Re-audit pasca-revisi | ✅ **PASS (97%)** | Re-audit final independen oleh Bram (`docs/audit/hg1b-bram-audit.md`) → **VERDICT: PASS, 97%**. Semua 4 BLOCKER (G1–G4) + 4 remediasi (G5–G8) ditutup dan diverifikasi: **G1+G3** P04 dipecah → `phase-04a`/`phase-04b`, `filter.go` diberi chunk eksplisit (D12); **G2** P06 dipecah → `phase-06a`/`phase-06b` (D13); **G4** drift confidence P01↔P03 direkonsiliasi, himpunan beku 5→6 nilai + guard test (D14); **G5** daftar freeze §3b dilengkapi (`MetricSavings`, `FieldDistribution`, 6 subtipe `Raw*`); **G6** `TestReportHasNoSecret` bertempat di `phase-06a` `cmd/velomet/run_test.go` (pasangan `TestRedactionOnPSIError` di `phase-02` `psi/client_test.go`); **G7** seam rand injektabel di `psi.Options` + test jitter deterministik; **G8** `Deps` engine dikolapskan ke satu `Clock`. Setiap fase ≤4 chunk / ≤2 file-chunk. **NIT G9–G12 tetap terbuka sebagai polish non-blocking** (di luar scope gate ini). |
 | **Hard Gate 2** — Stop & approval | ✅ **APPROVED** (2026-11-29, oleh CEO — principal Anke) | PRD disetujui pada Hard Gate 2 setelah HG1B PASS 97%. Eksekusi Wave 1 (Phase 01 contract freeze) kini terbuka untuk dispatch. |
 | **Hard Gate 3** — Verifier per wave | ✅ **PASS(100%) — Wave 1** (Phase 01 + Phase 01b) | Independent verifier: 16-item matrix, all functional checks green (build, vet, race, determinism, contract 100%/cmd 95% coverage, exit taxonomy 0/2, freeze integrity, dep minimalism, leak scan). Initial verdict REJECT on two hygiene-only blockers — B1 plaintext credential `.claude/settings.json.bak` (deleted; `git log -S` confirms never in history) and B2 phase uncommitted (resolved by `9cba8ce`). Re-verification → PASS(100%). Wave 2 now unlocked. |
+| **Hard Gate 3** — Wave 1c | 🔲 **PENDING** | Gate untuk Phase 01c. Verdict wajib `PASS(100%)` sebelum Wave 2 (Phase 02/03/05) dibuka kembali. DoD dipisah: Group A (executable di host: file existence, YAML parse, `go vet`, `go build`, `go test -race ./...`, `gofmt -l` kosong) vs Group B (dijalankan CI runner: `golangci-lint run`, `just test`, `actionlint`). Gate PASS tidak boleh diklaim atas langkah Group B. |
 
 > **2026-11-29 — Hard Gate 2 approval stamp:** Blocker **G1–G8 semuanya TERTUTUP** dan diverifikasi oleh re-audit independen Bram (HG1B PASS 97%). NIT **G9–G12 tetap terbuka sebagai polish non-blocking** dan tidak menghalangi eksekusi. PRD **APPROVED** oleh CEO (principal Anke) pada Hard Gate 2. Milestone berikutnya: Wave 1 execution dispatch (Phase 01 contract freeze) → Hard Gate 3 per-wave verifier.
 
@@ -562,4 +575,4 @@ Sumber: dekomposisi analyst (Puck) atas PDF §1–§5 + pointer skema `engine-re
 - `9cba8ce` — `feat(contract): embed engine report schema and add cli skeleton [phase-01b]` (kode: `internal/contract/schema.go`, schema mirror, `schema_test.go`, `cmd/velomet/{main,version,version_test}.go`).
 - `78dc7ca` — `docs(plans): reconcile velomet-core MVP [phase-01b]` (bookkeeping checkbox plan-file).
 
-**Status:** Hard Gate 3 Wave 1 `PASS(100%)`; Wave 2 unlocked (Phase 02, Phase 03, Phase 05 siap diparalelkan).
+**Status:** Hard Gate 3 Wave 1 `PASS(100%)`; Wave 2 unlocked (Phase 02, Phase 03, Phase 05 siap diparalelkan). Riwayat: status ini berlaku sampai revisi D15 (2026-12-01) menyisipkan Phase 01c — Wave 2 kembali terkunci hingga HG3 1c PASS(100%).
