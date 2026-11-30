@@ -227,4 +227,4 @@ DoD dipisah **tegas** menjadi dua grup. Host memiliki `go`, `git`, `python3`; **
 - `actionlint` — binary absen di host dan sengaja tidak ditambahkan (C4).
 
 - [x] Tidak ada file `.go`, `internal/**`, atau `cmd/**` yang dibuat/diubah fase ini.
-- [ ] Atomic commit: `chore(build): add ci gate, golangci config, justfile and editorconfig [phase-01c]`.
+- [x] Atomic commit: `chore(build): add ci gate, golangci config, justfile and editorconfig [phase-01c]`.
