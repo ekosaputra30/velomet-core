@@ -6,16 +6,16 @@
 **Authoring CLI:** `claude`
 **Current Version:** `0.0.0`
 **Target Release Version:** `0.1.0` (MINOR — first public MVP release of the PSI-to-framework-recommendation engine)
-**Status:** 🟢 APPROVED — Hard Gate 1B PASS 97%, Hard Gate 2 approved (0/6 PHASES COMPLETED)
+**Status:** 🟢 APPROVED — Hard Gate 1B PASS 97%, Hard Gate 2 approved (1/8 PHASES COMPLETED: Phase 01 ✅ Done `d2a9416`)
 **Target Delivery:** Multi-Phase Modular Architecture, 4 execution waves
 **Confidence Score:** 97% (Hard Gate 1B final re-audit by independent auditor Bram: **VERDICT: PASS**; G1–G8 all closed. Historical trail: an earlier 78% from audit `daan-audit-2` REJECT and a still-earlier retracted self-assigned 97% both predate this independently-audited 97% — see §12.)
 **Baseline Audit Reference:** Tidak ada laporan audit formal. Baseline ground-truth = [`docs/master-prd-blueprint-velomet-core.pdf`](../../docs/master-prd-blueprint-velomet-core.pdf) (4 hlm, §1–§5) + probe disk langsung 2026-11-29 (0 file `*.go`, Kanban kosong, `go.mod` berisi cobra + modernc/sqlite, `web/` hanya `package.json`).
 **Created:** 2026-11-29 09:34 (UTC+8)
 **Completed Date:** –
 **Duration:** –
-**Last Updated:** 2026-11-29 (Hard Gate 2 approval stamp)
+**Last Updated:** 2026-11-30 (Phase 01 completed `d2a9416`; Wave 1b Phase 01b ready)
 **Verification Verdict:** ✅ PASS — Hard Gate 1B final re-audit by independent auditor Bram scored 97% (**VERDICT: PASS**); blockers G1–G4 and remediations G5–G8 all closed. Hard Gate 2 **APPROVED** 2026-11-29 by CEO (Anke's principal). Autoritas isi: 5 laporan spesialis (analyst, architect-ABORTED, security, test-engineer, ui-designer) + 4 keputusan scope terkunci dari user + HG1B audit artifact [`docs/audit/hg1b-bram-audit.md`](../../docs/audit/hg1b-bram-audit.md).
-**Next Milestone:** Wave 1 execution dispatch (Phase 01 contract freeze) → Hard Gate 3 per-wave verifier.
+**Next Milestone:** Wave 1b execution dispatch (Phase 01b schema embed & CLI skeleton) → Hard Gate 3 per-wave verifier.
 **Primary Keywords:** `velomet`, `psi-api-v5`, `engine-report`, `framework-detection`, `ssrf-guard`, `recommendation-engine`, `stack-packs`, `byok`
 
 ---
@@ -180,7 +180,7 @@ graph TD
     classDef gate fill:#5c2d91,stroke:#9b59b6,stroke-width:2px,color:#fff;
 
     subgraph W1 ["Wave 1 — Contract Freeze (blocking)"]
-        P1["Phase 01: Contract Core<br/><code>internal/contract/{report,psiraw,probe,clock,constants,errors}.go, go.mod</code>"]:::ready
+        P1["Phase 01: Contract Core<br/><code>internal/contract/{report,psiraw,probe,clock,constants,errors}.go, go.mod</code>"]:::done
         P1b["Phase 01b: Schema Embed & CLI<br/><code>internal/contract/schema.go + mirror, cmd/velomet/{main,version}.go</code>"]:::ready
     end
     subgraph W2 ["Wave 2 — Parallel Air-Gapped Tracks"]
@@ -228,7 +228,7 @@ graph TD
 
 | Phase | Title | File Plan | Target File Boundaries (Air-Gapped) | Parallel Wave | Status |
 |---|---|---|---|---|---|
-| **Phase 01** | Foundation & Contract Freeze | `phase-01-foundation-and-contract.md` | `go.mod`, `go.sum`, `internal/contract/{report,report_test,contract_test,psiraw,probe,clock,constants,errors}.go` | **Wave 1a (blocking)** | 🟡 Ready |
+| **Phase 01** | Foundation & Contract Freeze | `phase-01-foundation-and-contract.md` | `go.mod`, `go.sum`, `internal/contract/{report,report_test,contract_test,psiraw,probe,clock,constants,errors}.go` | **Wave 1a (blocking)** | ✅ Done (`d2a9416`) |
 | **Phase 01b** | Schema Embed & CLI Skeleton | `phase-01b-contract-embed-and-cli.md` | `internal/contract/{schema,schema_test}.go`, `internal/contract/engine-report.v1.schema.json`, `cmd/velomet/{main,version,version_test}.go` | **Wave 1b (sequential after 01)** | 🟡 Ready |
 | **Phase 02** | PSI Client, NetGuard & Prober | `phase-02-psi-client-and-prober.md` | `internal/netguard/*`, `internal/psi/*`, `internal/prober/*` | **Wave 2A** | 🔲 Blocked by P01 |
 | **Phase 03** | Stack Detector & Normalizer | `phase-03-detector-and-normalizer.md` | `internal/detector/*` (incl. `cases/*.json`), `internal/normalizer/*` | **Wave 2B** | 🔲 Blocked by P01 |

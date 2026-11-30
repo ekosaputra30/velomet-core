@@ -5,10 +5,10 @@
 **Parallel Wave:** Wave 1a (blocking — Wave 2 terkunci sampai Phase 01 **dan** 01b selesai)
 **Author:** Anke van der Meer & Lead Orchestrator
 **Authoring CLI:** `claude`
-**Status:** 🟡 Ready
-**Completed Date:** –
+**Status:** ✅ Done (commit `d2a9416`)
+**Completed Date:** 2026-11-30 23:32 (UTC+8)
 **Created:** 2026-11-29 09:34 (UTC+8)
-**Duration:** –
+**Duration:** ~24m (4 micro-chunks + verifier + git-master)
 
 ---
 
@@ -17,15 +17,15 @@
 Membekukan seluruh kontrak lintas-paket sehingga Wave 2 dapat berjalan paralel tanpa risiko merge conflict. Keluaran fase ini adalah kode yang **belum berperilaku** (tipe + error + konstanta + skeleton CLI) tetapi sudah **lolos build dan conformance test**.
 
 - **In-Scope**:
-  - [ ] `go.mod` ditulis ulang: module path `github.com/ekosaputra30/velomet-core` (per PDF header; mengalahkan `module velomet-core` di disk), `go 1.23`, hapus `github.com/spf13/cobra` + `modernc.org/sqlite`, tambah `golang.org/x/net` + `gopkg.in/yaml.v3` + `github.com/santhosh-tekuri/jsonschema/v6` (test-only).
-  - [ ] `internal/contract/report.go`: seluruh tipe keluaran, 1:1 dengan `schemas/engine-report.v1.schema.json` (§4 berisi blok tipe lengkap).
-  - [ ] `internal/contract/psiraw.go`: subset DTO raw PSI v5 yang benar-benar dipakai.
-  - [ ] `internal/contract/probe.go`: `ProbeData`, `ProbeSignals`.
-  - [ ] `internal/contract/clock.go`: interface `Clock` — dipakai P02 dan P06, **tidak boleh** didefinisikan di wave lain.
-  - [ ] `internal/contract/constants.go`: threshold + formula beku.
-  - [ ] `internal/contract/errors.go`: taksonomi error + mapping exit code.
-  - [ ] `internal/server/` dihapus (kosong, sisa go.mod lama).
-  - [ ] **Bukan** scope fase ini: `schema.go`, salinan schema, `main.go`, `version.go`, `version_test.go` — semuanya milik [`phase-01b`](./phase-01b-contract-embed-and-cli.md). Pemisahan ini ada karena P9 menuntut ≤4 chunk/fase dan ≤2 file/chunk; kontrak inti saja sudah 4 chunk.
+  - [x] `go.mod` ditulis ulang: module path `github.com/ekosaputra30/velomet-core` (per PDF header; mengalahkan `module velomet-core` di disk), `go 1.23`, hapus `github.com/spf13/cobra` + `modernc.org/sqlite`, tambah `golang.org/x/net` + `gopkg.in/yaml.v3` + `github.com/santhosh-tekuri/jsonschema/v6` (test-only).
+  - [x] `internal/contract/report.go`: seluruh tipe keluaran, 1:1 dengan `schemas/engine-report.v1.schema.json` (§4 berisi blok tipe lengkap).
+  - [x] `internal/contract/psiraw.go`: subset DTO raw PSI v5 yang benar-benar dipakai.
+  - [x] `internal/contract/probe.go`: `ProbeData`, `ProbeSignals`.
+  - [x] `internal/contract/clock.go`: interface `Clock` — dipakai P02 dan P06, **tidak boleh** didefinisikan di wave lain.
+  - [x] `internal/contract/constants.go`: threshold + formula beku.
+  - [x] `internal/contract/errors.go`: taksonomi error + mapping exit code.
+  - [x] `internal/server/` dihapus (kosong, sisa go.mod lama).
+  - [x] **Bukan** scope fase ini: `schema.go`, salinan schema, `main.go`, `version.go`, `version_test.go` — semuanya milik [`phase-01b`](./phase-01b-contract-embed-and-cli.md). Pemisahan ini ada karena P9 menuntut ≤4 chunk/fase dan ≤2 file/chunk; kontrak inti saja sudah 4 chunk.
 - **Out-of-Scope**:
   - Perilaku `analyze` (Phase 06). Fase ini hanya mendaftarkan flag, tidak mengeksekusinya — `analyze` mengembalikan `E_NOT_IMPLEMENTED` exit 2.
   - Perubahan `schemas/engine-report.v1.schema.json` (D3: schema tetap 1.0.0).
@@ -487,12 +487,12 @@ type ProbeSignals struct {
 
 ## ✅ 6. Definition of Done (DoD) Checklist
 
-- [ ] `TestEngineReportConformsToSchema` ditulis lebih dulu dan terbukti GAGAL (TDD RED).
-- [ ] `go build ./...` hijau dengan `CGO_ENABLED=0`.
-- [ ] `go test ./internal/contract/... ./cmd/...` 100% pass, 0 skip.
-- [ ] `go list -m -f '{{if not .Indirect}}{{.Path}}{{end}}' all` hanya memuat `golang.org/x/net`, `gopkg.in/yaml.v3`, dan `github.com/santhosh-tekuri/jsonschema/v6` (test-only).
-- [ ] `gofmt -l .` kosong; `go vet ./...` bersih; `golangci-lint run` 0 issue.
-- [ ] `grep -rn "time.Now()\|os.Getenv" internal/contract/` → 0 hasil.
-- [ ] Tidak ada file yang disentuh di luar batas air-gapped fase ini.
-- [ ] Atomic commit lokal: `feat(contract): freeze engine report and PSI DTOs [phase-01]` dengan trailer `Phase: phase-01`.
-- [ ] `index.md` diperbarui ke Phase 01 ✅ Done + hash commit.
+- [x] `TestEngineReportConformsToSchema` ditulis lebih dulu dan terbukti GAGAL (TDD RED).
+- [x] `go build ./...` hijau dengan `CGO_ENABLED=0`.
+- [x] `go test ./internal/contract/... ./cmd/...` 100% pass, 0 skip.
+- [x] `go list -m -f '{{if not .Indirect}}{{.Path}}{{end}}' all` hanya memuat `golang.org/x/net`, `gopkg.in/yaml.v3`, dan `github.com/santhosh-tekuri/jsonschema/v6` (test-only).
+- [x] `gofmt -l .` kosong; `go vet ./...` bersih; `golangci-lint run` 0 issue.
+- [x] `grep -rn "time.Now()\|os.Getenv" internal/contract/` → 0 hasil.
+- [x] Tidak ada file yang disentuh di luar batas air-gapped fase ini.
+- [x] Atomic commit lokal: `feat(contract): freeze engine report and PSI DTOs [phase-01]` dengan trailer `Phase: phase-01`.
+- [x] `index.md` diperbarui ke Phase 01 ✅ Done + hash commit.
