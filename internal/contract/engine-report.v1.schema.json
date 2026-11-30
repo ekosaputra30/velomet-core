@@ -1,0 +1,300 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://velomet.dev/schemas/engine-report.v1.schema.json",
+  "title": "VelometEngineReport",
+  "description": "Canonical output contract v1.0.0 produced by velomet-core and consumed by CLI adapters and external platforms.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "meta",
+    "scores",
+    "metrics",
+    "pageSummary",
+    "detectedStacks",
+    "audits",
+    "recommendations",
+    "warnings",
+    "errors"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "pattern": "^1\\.\\d+\\.\\d+$",
+      "description": "SemVer schema version for EngineReport v1."
+    },
+    "meta": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "requestedUrl",
+        "finalUrl",
+        "strategy",
+        "fetchedAt",
+        "analysisDurationMs",
+        "psiVersion",
+        "lighthouseVersion",
+        "locale",
+        "presetMode"
+      ],
+      "properties": {
+        "requestedUrl": { "type": "string", "format": "uri" },
+        "finalUrl": { "type": "string", "format": "uri" },
+        "strategy": { "type": "string", "enum": ["mobile", "desktop"] },
+        "fetchedAt": { "type": "string", "format": "date-time" },
+        "analysisDurationMs": { "type": "integer", "minimum": 0 },
+        "psiVersion": { "type": "string" },
+        "lighthouseVersion": { "type": "string" },
+        "locale": { "type": "string" },
+        "presetMode": { "type": "string", "enum": ["auto", "manual"] }
+      }
+    },
+    "scores": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["performance"],
+      "properties": {
+        "performance": { "$ref": "#/$defs/CategoryScore" },
+        "accessibility": { "$ref": "#/$defs/CategoryScore" },
+        "bestPractices": { "$ref": "#/$defs/CategoryScore" },
+        "seo": { "$ref": "#/$defs/CategoryScore" }
+      }
+    },
+    "metrics": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["lab", "field"],
+      "properties": {
+        "lab": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["fcpMs", "lcpMs", "tbtMs", "cls", "siMs", "ttiMs", "ttfbMs"],
+          "properties": {
+            "fcpMs": { "type": ["number", "null"], "minimum": 0 },
+            "lcpMs": { "type": ["number", "null"], "minimum": 0 },
+            "tbtMs": { "type": ["number", "null"], "minimum": 0 },
+            "cls": { "type": ["number", "null"], "minimum": 0 },
+            "siMs": { "type": ["number", "null"], "minimum": 0 },
+            "ttiMs": { "type": ["number", "null"], "minimum": 0 },
+            "ttfbMs": { "type": ["number", "null"], "minimum": 0 }
+          }
+        },
+        "field": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["available", "originFallback", "overallCategory"],
+          "properties": {
+            "available": { "type": "boolean" },
+            "originFallback": { "type": "boolean" },
+            "overallCategory": {
+              "type": "string",
+              "enum": ["FAST", "AVERAGE", "SLOW", "NONE"]
+            },
+            "lcp": { "$ref": "#/$defs/FieldMetric" },
+            "inp": { "$ref": "#/$defs/FieldMetric" },
+            "cls": { "$ref": "#/$defs/FieldMetric" },
+            "fcp": { "$ref": "#/$defs/FieldMetric" },
+            "ttfb": { "$ref": "#/$defs/FieldMetric" }
+          }
+        }
+      }
+    },
+    "pageSummary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["totalBytes", "requestCount", "redirectCount", "httpStatus"],
+      "properties": {
+        "totalBytes": { "type": "integer", "minimum": 0 },
+        "requestCount": { "type": "integer", "minimum": 0 },
+        "redirectCount": { "type": "integer", "minimum": 0 },
+        "httpStatus": { "type": "integer", "minimum": 0 },
+        "server": { "type": ["string", "null"] },
+        "cdn": { "type": ["string", "null"] }
+      }
+    },
+    "detectedStacks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "category", "confidence", "source", "evidence"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "name": { "type": "string", "minLength": 1 },
+          "category": {
+            "type": "string",
+            "enum": ["backend", "frontend", "cms", "edge", "other"]
+          },
+          "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+          "source": {
+            "type": "string",
+            "enum": [
+              "manual_override",
+              "psi_stack_pack",
+              "http_header",
+              "http_cookie",
+              "html_meta",
+              "dom_marker",
+              "asset_url"
+            ]
+          },
+          "version": { "type": ["string", "null"] },
+          "evidence": {
+            "type": "array",
+            "items": { "type": "string" }
+          }
+        }
+      }
+    },
+    "audits": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "title", "score", "scoreDisplayMode", "items"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "title": { "type": "string" },
+          "score": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+          "scoreDisplayMode": {
+            "type": "string",
+            "enum": [
+              "numeric",
+              "binary",
+              "metricSavings",
+              "manual",
+              "informative",
+              "notApplicable",
+              "error"
+            ]
+          },
+          "displayValue": { "type": ["string", "null"] },
+          "numericValue": { "type": ["number", "null"] },
+          "numericUnit": { "type": ["string", "null"] },
+          "metricSavings": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "LCP": { "type": "number", "minimum": 0 },
+              "FCP": { "type": "number", "minimum": 0 },
+              "CLS": { "type": "number", "minimum": 0 },
+              "TBT": { "type": "number", "minimum": 0 },
+              "INP": { "type": "number", "minimum": 0 }
+            }
+          },
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/$defs/AuditItem" }
+          }
+        }
+      }
+    },
+    "recommendations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "stackId",
+          "auditId",
+          "priority",
+          "impactScore",
+          "title",
+          "summary",
+          "recipeSteps",
+          "offendingItems",
+          "source"
+        ],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "stackId": { "type": "string", "minLength": 1 },
+          "auditId": { "type": "string", "minLength": 1 },
+          "priority": {
+            "type": "string",
+            "enum": ["critical", "high", "medium", "low"]
+          },
+          "impactScore": { "type": "number", "minimum": 0, "maximum": 100 },
+          "title": { "type": "string", "minLength": 1 },
+          "summary": { "type": "string" },
+          "recipeSteps": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "codeSnippet": { "type": ["string", "null"] },
+          "offendingItems": {
+            "type": "array",
+            "items": { "$ref": "#/$defs/AuditItem" }
+          },
+          "source": {
+            "type": "string",
+            "enum": ["custom_preset", "psi_stack_pack", "lh_pack_fallback"]
+          },
+          "docsUrl": { "type": ["string", "null"], "format": "uri" }
+        }
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "errors": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["code", "message"],
+        "properties": {
+          "code": { "type": "string" },
+          "message": { "type": "string" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "CategoryScore": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["score", "grade"],
+      "properties": {
+        "score": { "type": ["integer", "null"], "minimum": 0, "maximum": 100 },
+        "grade": { "type": "string", "enum": ["A", "B", "C", "D", "F", "N/A"] }
+      }
+    },
+    "FieldMetric": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["p75", "category", "distributions"],
+      "properties": {
+        "p75": { "type": "number", "minimum": 0 },
+        "category": { "type": "string", "enum": ["FAST", "AVERAGE", "SLOW"] },
+        "distributions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["min", "proportion"],
+            "properties": {
+              "min": { "type": "number" },
+              "max": { "type": "number" },
+              "proportion": { "type": "number", "minimum": 0, "maximum": 1 }
+            }
+          }
+        }
+      }
+    },
+    "AuditItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "url": { "type": ["string", "null"] },
+        "entity": { "type": ["string", "null"] },
+        "isThirdParty": { "type": "boolean" },
+        "totalBytes": { "type": ["integer", "null"], "minimum": 0 },
+        "wastedBytes": { "type": ["integer", "null"], "minimum": 0 },
+        "wastedMs": { "type": ["number", "null"], "minimum": 0 },
+        "nodeSelector": { "type": ["string", "null"] }
+      }
+    }
+  }
+}
