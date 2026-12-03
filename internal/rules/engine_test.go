@@ -1,0 +1,483 @@
+package rules
+
+import (
+	"math"
+	"reflect"
+	"strings"
+	"testing"
+
+	"github.com/ekosaputra30/velomet-core/internal/contract"
+)
+
+func f64Ptr(v float64) *float64 { return &v }
+
+func auditWith(id string, score float64, items ...contract.AuditItem) contract.Audit {
+	return contract.Audit{ID: id, Title: id, Score: f64Ptr(score), Items: items}
+}
+
+func byteItem(rawURL string, total, wasted int64, wastedMs float64) contract.AuditItem {
+	item := auditItem(rawURL, wasted, nil)
+	item.TotalBytes = int64Ptr(total)
+	item.WastedMs = f64Ptr(wastedMs)
+	return item
+}
+
+func stack(id, version string) contract.DetectedStack {
+	return contract.DetectedStack{ID: id, Name: id, Category: "test", Confidence: 1, Source: "test", Version: strPtr(version)}
+}
+
+func findRec(recs []contract.Recommendation, id string) *contract.Recommendation {
+	for i := range recs {
+		if recs[i].ID == id {
+			return &recs[i]
+		}
+	}
+	return nil
+}
+
+func hasWarning(warnings []string, substr string) bool {
+	for _, warning := range warnings {
+		if strings.Contains(warning, substr) {
+			return true
+		}
+	}
+	return false
+}
+
+func TestTierResolution(t *testing.T) {
+	t.Run("custom_preset_wins", func(t *testing.T) {
+		recs, _ := Evaluate(Input{
+			Stacks: []contract.DetectedStack{stack("wordpress", "6.4.0")},
+			Audits: []contract.Audit{auditWith("render-blocking-resources", 0.5,
+				auditItem("https://example.com/wp-content/themes/storefront/style.css", 4200, nil))},
+		})
+		if len(recs) != 1 {
+			t.Fatalf("got %d recommendations, want 1: %+v", len(recs), recs)
+		}
+		rec := recs[0]
+		if rec.Source != sourceCustomPreset {
+			t.Errorf("source = %q, want %q", rec.Source, sourceCustomPreset)
+		}
+		if rec.ID != "wp-defer-render-blocking-css" {
+			t.Errorf("id = %q, want the tier-1 preset rule id", rec.ID)
+		}
+		if rec.StackID != "wordpress" || rec.AuditID != "render-blocking-resources" {
+			t.Errorf("stackId/auditId = %q/%q, want wordpress/render-blocking-resources", rec.StackID, rec.AuditID)
+		}
+	})
+
+	t.Run("psi_stack_pack_fallback", func(t *testing.T) {
+		recs, warnings := Evaluate(Input{
+			Stacks: []contract.DetectedStack{stack("wordpress", "4.9.0")},
+			Audits: []contract.Audit{auditWith("unused-javascript", 0.4,
+				auditItem("https://example.com/wp-content/plugins/woo/app.js", 6000, nil))},
+		})
+		if len(recs) != 1 {
+			t.Fatalf("got %d recommendations, want 1: %+v", len(recs), recs)
+		}
+		rec := recs[0]
+		if rec.Source != sourceStackPack {
+			t.Errorf("source = %q, want %q", rec.Source, sourceStackPack)
+		}
+		if rec.StackID != "wordpress" {
+			t.Errorf("stackId = %q, want wordpress", rec.StackID)
+		}
+		if len(warnings) == 0 || !strings.Contains(warnings[0], "version") {
+			t.Errorf("warnings = %v, want a version matrix warning", warnings)
+		}
+	})
+
+	t.Run("lh_pack_fallback", func(t *testing.T) {
+		recs, _ := Evaluate(Input{
+			Stacks: []contract.DetectedStack{stack("cloudflare", "2024.1.0")},
+			Audits: []contract.Audit{auditWith("unused-javascript", 0.3,
+				auditItem("https://example.com/app.js", 3000, nil))},
+		})
+		if len(recs) != 1 {
+			t.Fatalf("got %d recommendations, want 1: %+v", len(recs), recs)
+		}
+		rec := recs[0]
+		if rec.Source != sourceFallback {
+			t.Errorf("source = %q, want %q", rec.Source, sourceFallback)
+		}
+		if rec.StackID != genericStackID {
+			t.Errorf("stackId = %q, want %q", rec.StackID, genericStackID)
+		}
+	})
+
+	t.Run("no_duplicate_per_stack_audit", func(t *testing.T) {
+		dupe := auditWith("render-blocking-resources", 0.5,
+			auditItem("https://example.com/wp-content/themes/storefront/style.css", 4200, nil))
+		recs, _ := Evaluate(Input{
+			Stacks: []contract.DetectedStack{stack("wordpress", "6.4.0"), stack("wordpress", "6.4.0")},
+			Audits: []contract.Audit{dupe, dupe},
+		})
+		if len(recs) != 1 {
+			t.Fatalf("got %d recommendations, want exactly 1 for (wordpress, render-blocking-resources)", len(recs))
+		}
+	})
+}
+
+func TestVersionMatrixFallback(t *testing.T) {
+	recs, warnings := Evaluate(Input{
+		Stacks: []contract.DetectedStack{stack("wordpress", "4.9.0")},
+		Audits: []contract.Audit{auditWith("uses-long-cache-ttl", 0.5,
+			auditItem("https://example.com/wp-content/themes/storefront/style.css", 8000, nil))},
+	})
+	if len(recs) != 1 {
+		t.Fatalf("got %d recommendations, want 1: %+v", len(recs), recs)
+	}
+	if recs[0].Source == sourceCustomPreset {
+		t.Error("out-of-range version must skip tier-1 custom preset rules")
+	}
+	if recs[0].Source != sourceStackPack {
+		t.Errorf("source = %q, want %q", recs[0].Source, sourceStackPack)
+	}
+	if len(warnings) != 1 || !strings.Contains(warnings[0], "version") {
+		t.Fatalf("warnings = %v, want one version matrix warning", warnings)
+	}
+}
+
+func TestImpactRanking(t *testing.T) {
+	t.Run("monotonic_desc", func(t *testing.T) {
+		recs, _ := Evaluate(Input{
+			Stacks: []contract.DetectedStack{stack("wordpress", "4.9.0")},
+			Audits: []contract.Audit{
+				auditWith("unused-javascript", 0.5, byteItem("https://example.com/a.js", 1000, 900, 3000)),
+				auditWith("unused-css-rules", 0.5, byteItem("https://example.com/a.css", 1000, 100, 0)),
+			},
+		})
+		if len(recs) != 2 {
+			t.Fatalf("got %d recommendations, want 2", len(recs))
+		}
+		if recs[0].ImpactScore < recs[1].ImpactScore {
+			t.Errorf("recommendations not sorted by impactScore desc: %v", []float64{recs[0].ImpactScore, recs[1].ImpactScore})
+		}
+		if recs[0].AuditID != "unused-javascript" {
+			t.Errorf("top recommendation = %q, want unused-javascript", recs[0].AuditID)
+		}
+	})
+
+	t.Run("clamped_bounds", func(t *testing.T) {
+		recs, _ := Evaluate(Input{
+			Stacks: []contract.DetectedStack{stack("cloudflare", "1.0.0")},
+			Audits: []contract.Audit{
+				auditWith("unused-javascript", 0.0, byteItem("https://example.com/a.js", 100, 500, 9000)),
+				auditWith("unused-css-rules", 0.999, byteItem("https://example.com/a.css", 100, 0, 0)),
+			},
+		})
+		for _, rec := range recs {
+			if rec.ImpactScore < 0 || rec.ImpactScore > 100 {
+				t.Errorf("%s impactScore = %v, want within [0,100]", rec.ID, rec.ImpactScore)
+			}
+		}
+		if top := findRec(recs, "generic-unused-javascript"); top == nil || top.ImpactScore != 100 {
+			t.Errorf("oversized savings must clamp to 100, got %+v", top)
+		}
+	})
+
+	t.Run("tie_break_id_asc", func(t *testing.T) {
+		recs, _ := Evaluate(Input{
+			Stacks: []contract.DetectedStack{stack("cloudflare", "1.0.0")},
+			Audits: []contract.Audit{
+				auditWith("unused-javascript", 0.5, byteItem("https://example.com/a.js", 1000, 500, 1500)),
+				auditWith("unused-css-rules", 0.5, byteItem("https://example.com/a.css", 1000, 500, 1500)),
+			},
+		})
+		if len(recs) != 2 {
+			t.Fatalf("got %d recommendations, want 2", len(recs))
+		}
+		if recs[0].ImpactScore != recs[1].ImpactScore {
+			t.Fatalf("fixture must tie, got %v vs %v", recs[0].ImpactScore, recs[1].ImpactScore)
+		}
+		if recs[0].ID >= recs[1].ID {
+			t.Errorf("tie-break not ascending: %q then %q", recs[0].ID, recs[1].ID)
+		}
+	})
+}
+
+func TestPriorityThresholds(t *testing.T) {
+	t.Run("below_eighty_is_high", func(t *testing.T) {
+		// 40*0.775 + 40*0.75 + 20*0.9 = 31 + 30 + 18 = 79.
+		recs, _ := Evaluate(Input{
+			Stacks: []contract.DetectedStack{stack("cloudflare", "1.0.0")},
+			Audits: []contract.Audit{auditWith("unused-javascript", 0.1,
+				byteItem("https://example.com/a.js", 1000, 775, 2250))},
+		})
+		if len(recs) != 1 {
+			t.Fatalf("got %d recommendations, want 1", len(recs))
+		}
+		rec := recs[0]
+		if math.Abs(rec.ImpactScore-79) > 1e-9 {
+			t.Fatalf("impactScore = %v, want 79", rec.ImpactScore)
+		}
+		if rec.Priority != contract.PriorityHigh {
+			t.Errorf("priority = %q, want %q", rec.Priority, contract.PriorityHigh)
+		}
+	})
+
+	t.Run("eighty_is_critical", func(t *testing.T) {
+		// 40*0.875 + 40*0.875 + 20*0.5 = 35 + 35 + 10 = 80.
+		recs, _ := Evaluate(Input{
+			Stacks: []contract.DetectedStack{stack("cloudflare", "1.0.0")},
+			Audits: []contract.Audit{auditWith("unused-javascript", 0.5,
+				byteItem("https://example.com/a.js", 1000, 875, 2625))},
+		})
+		if len(recs) != 1 {
+			t.Fatalf("got %d recommendations, want 1", len(recs))
+		}
+		rec := recs[0]
+		if math.Abs(rec.ImpactScore-80) > 1e-9 {
+			t.Fatalf("impactScore = %v, want 80", rec.ImpactScore)
+		}
+		if rec.Priority != contract.PriorityCritical {
+			t.Errorf("priority = %q, want %q", rec.Priority, contract.PriorityCritical)
+		}
+	})
+}
+
+func TestEmptyStacks(t *testing.T) {
+	recs, warnings := Evaluate(Input{
+		Audits: []contract.Audit{auditWith("unused-javascript", 0.4,
+			auditItem("https://example.com/app.js", 3000, nil))},
+	})
+	if len(recs) != 1 {
+		t.Fatalf("got %d recommendations, want 1: %+v", len(recs), recs)
+	}
+	rec := recs[0]
+	if rec.StackID != genericStackID {
+		t.Errorf("stackId = %q, want %q", rec.StackID, genericStackID)
+	}
+	if rec.Source != sourceFallback {
+		t.Errorf("source = %q, want %q", rec.Source, sourceFallback)
+	}
+	if len(warnings) != 0 {
+		t.Errorf("unexpected warnings: %v", warnings)
+	}
+}
+
+func TestRecipeStepsImperative(t *testing.T) {
+	allowed := map[string]bool{
+		"Add": true, "Avoid": true, "Bypass": true, "Cache": true, "Configure": true,
+		"Convert": true, "Defer": true, "Eliminate": true, "Enable": true, "Ensure": true,
+		"Extract": true, "Identify": true, "Inline": true, "Load": true, "Move": true,
+		"Preload": true, "Purge": true, "Reduce": true, "Regenerate": true, "Remove": true,
+		"Replace": true, "Re-run": true, "Scope": true, "Serve": true, "Split": true,
+		"Switch": true, "Use": true, "Verify": true,
+	}
+	recs, _ := Evaluate(Input{
+		Stacks: []contract.DetectedStack{stack("wordpress", "6.4.0")},
+		Audits: []contract.Audit{
+			auditWith("render-blocking-resources", 0.4,
+				auditItem("https://example.com/wp-content/themes/storefront/style.css", 4200, nil)),
+			auditWith("unused-javascript", 0.4,
+				auditItem("https://example.com/wp-content/plugins/woo/app.js", 6000, nil)),
+			auditWith("total-byte-weight", 0.6,
+				auditItem("https://example.com/wp-content/uploads/hero.jpg", 9000, nil)),
+		},
+	})
+	if len(recs) == 0 {
+		t.Fatal("expected recommendations")
+	}
+	for _, rec := range recs {
+		if len(rec.RecipeSteps) == 0 {
+			t.Errorf("%s has no recipe steps", rec.ID)
+			continue
+		}
+		for _, step := range rec.RecipeSteps {
+			fields := strings.Fields(step)
+			if len(fields) == 0 {
+				t.Errorf("%s has an empty recipe step", rec.ID)
+				continue
+			}
+			verb := strings.Trim(fields[0], `.,:;!?()`)
+			if !allowed[verb] {
+				t.Errorf("%s step %q does not start with an imperative verb", rec.ID, step)
+			}
+		}
+	}
+}
+
+func TestDeterministic(t *testing.T) {
+	input := Input{
+		Stacks: []contract.DetectedStack{stack("wordpress", "6.4.0"), stack("cloudflare", "1.0.0")},
+		Audits: []contract.Audit{
+			auditWith("render-blocking-resources", 0.4,
+				auditItem("https://example.com/wp-content/themes/storefront/style.css", 4200, nil)),
+			auditWith("unused-javascript", 0.4,
+				auditItem("https://example.com/wp-content/plugins/woo/app.js", 6000, nil)),
+			auditWith("total-byte-weight", 0.6,
+				auditItem("https://example.com/wp-content/uploads/hero.jpg", 9000, nil)),
+		},
+		Probe: &contract.ProbeData{Headers: map[string]string{"CF-Cache-Status": "HIT"}},
+	}
+	wantRecs, wantWarnings := Evaluate(input)
+	snapshot := append([]contract.Audit(nil), input.Audits...)
+	for i := 0; i < 50; i++ {
+		gotRecs, gotWarnings := Evaluate(input)
+		if !reflect.DeepEqual(gotRecs, wantRecs) {
+			t.Fatalf("run %d recommendations differ:\nwant %+v\ngot  %+v", i, wantRecs, gotRecs)
+		}
+		if !reflect.DeepEqual(gotWarnings, wantWarnings) {
+			t.Fatalf("run %d warnings differ: want %v got %v", i, wantWarnings, gotWarnings)
+		}
+	}
+	if !reflect.DeepEqual(input.Audits, snapshot) {
+		t.Error("Evaluate mutated the caller's audits")
+	}
+}
+
+func TestEvaluateEdgeGuardSuppressesDoubleCaching(t *testing.T) {
+	recs, warnings := Evaluate(Input{
+		Stacks: []contract.DetectedStack{stack("wordpress", "6.4.0")},
+		Audits: []contract.Audit{auditWith("uses-long-cache-ttl", 0.5,
+			auditItem("https://example.com/wp-content/themes/storefront/style.css", 8000, nil))},
+		Probe: &contract.ProbeData{Headers: map[string]string{"CF-Cache-Status": "HIT"}},
+	})
+	if findRec(recs, "wp-page-cache-plugin") != nil {
+		t.Error("wp-page-cache-plugin must be suppressed behind Cloudflare")
+	}
+	if len(warnings) == 0 || !strings.Contains(warnings[0], "edge conflict") {
+		t.Errorf("warnings = %v, want an edge conflict warning", warnings)
+	}
+}
+
+func TestPresetIDGatesTierOne(t *testing.T) {
+	recs, _ := Evaluate(Input{
+		Stacks:   []contract.DetectedStack{stack("wordpress", "6.4.0")},
+		Audits:   []contract.Audit{auditWith("render-blocking-resources", 0.5, auditItem("https://example.com/style.css", 1000, nil))},
+		PresetID: "nextjs",
+	})
+	if len(recs) != 1 {
+		t.Fatalf("got %d recommendations, want 1", len(recs))
+	}
+	if recs[0].Source == sourceCustomPreset {
+		t.Error("PresetID nextjs must not apply the wordpress custom preset")
+	}
+}
+
+func TestNonOffendingAuditsSkipped(t *testing.T) {
+	recs, _ := Evaluate(Input{
+		Stacks: []contract.DetectedStack{stack("wordpress", "6.4.0")},
+		Audits: []contract.Audit{
+			{ID: "render-blocking-resources", Score: nil},
+			auditWith("unused-javascript", 1.0, auditItem("https://example.com/app.js", 1000, nil)),
+			auditWith("unused-css-rules", 0.5),
+			auditWith("modern-image-formats", 0.5, auditItem("https://example.com/hero.jpg", 1000, nil)),
+		},
+	})
+	if len(recs) != 1 || recs[0].AuditID != "modern-image-formats" {
+		t.Fatalf("only scored audits with items are actionable, got %+v", recs)
+	}
+}
+
+func TestUnknownStackUsesFallback(t *testing.T) {
+	recs, _ := Evaluate(Input{
+		Stacks: []contract.DetectedStack{stack("cloudflare", "2024.1.0")},
+		Audits: []contract.Audit{auditWith("not-a-real-audit", 0.4,
+			auditItem("https://example.com/app.js", 1000, nil))},
+	})
+	if len(recs) != 0 {
+		t.Fatalf("an audit with no fallback guidance must emit nothing, got %+v", recs)
+	}
+}
+
+func TestGenericStackDetectedUsesFallback(t *testing.T) {
+	recs, _ := Evaluate(Input{
+		Stacks: []contract.DetectedStack{stack(genericStackID, "")},
+		Audits: []contract.Audit{auditWith("unused-javascript", 0.4,
+			auditItem("https://example.com/app.js", 1000, nil))},
+	})
+	if len(recs) != 1 || recs[0].Source != sourceFallback || recs[0].StackID != genericStackID {
+		t.Fatalf("detected generic stack must resolve to lh_pack_fallback, got %+v", recs)
+	}
+}
+
+func TestMissingVersionSkipsTierOne(t *testing.T) {
+	recs, warnings := Evaluate(Input{
+		Stacks: []contract.DetectedStack{stack("wordpress", "")},
+		Audits: []contract.Audit{auditWith("render-blocking-resources", 0.5,
+			auditItem("https://example.com/wp-content/themes/x/style.css", 1000, nil))},
+	})
+	if len(recs) != 1 || recs[0].Source != sourceStackPack {
+		t.Fatalf("missing version must fall through to the stack pack, got %+v", recs)
+	}
+	if len(warnings) != 1 || !strings.Contains(warnings[0], "unknown") {
+		t.Errorf("warnings = %v, want one warning naming the unknown version", warnings)
+	}
+}
+
+func TestTopNItemsAndEmptyItems(t *testing.T) {
+	items := make([]contract.AuditItem, 0, contract.TopNItems+2)
+	for i := 0; i < contract.TopNItems+2; i++ {
+		items = append(items, auditItem("https://example.com/asset.js", int64(100+i), nil))
+	}
+	recs, _ := Evaluate(Input{
+		Stacks: []contract.DetectedStack{stack("cloudflare", "1.0.0")},
+		Audits: []contract.Audit{auditWith("unused-javascript", 0.5, items...)},
+	})
+	if len(recs) != 1 {
+		t.Fatalf("got %d recommendations, want 1", len(recs))
+	}
+	if len(recs[0].OffendingItems) != contract.TopNItems {
+		t.Errorf("offending items = %d, want top-N cap %d", len(recs[0].OffendingItems), contract.TopNItems)
+	}
+}
+
+// TestEvaluateUsesEntityTable proves the authoritative PSI entity table reaches
+// the third-party filter through Evaluate: the per-item IsThirdParty flag is
+// unset, so only the entity domains can classify these items as third-party.
+func TestEvaluateUsesEntityTable(t *testing.T) {
+	// wordpress 4.9.0 is outside the preset version range, so resolution lands
+	// on the psi_stack_pack tier (a framework source the filter may suppress).
+	audits := []contract.Audit{auditWith("unused-javascript", 0.4,
+		auditItem("https://example.com/wp-content/plugins/woo/app.js", 1000, nil),
+		auditItem("https://www.googletagmanager.com/gtag/js", 9000, nil),
+	)}
+	entities := []contract.RawEntity{
+		{Name: "Google Tag Manager", IsFirstParty: false, Domains: []string{"googletagmanager.com"}},
+	}
+	const frameworkID = "psi-wordpress-unused-javascript"
+
+	t.Run("entity_table_suppresses", func(t *testing.T) {
+		recs, warnings := Evaluate(Input{
+			Stacks:   []contract.DetectedStack{stack("wordpress", "4.9.0")},
+			Audits:   audits,
+			Entities: entities,
+		})
+		if findRec(recs, frameworkID) != nil {
+			t.Fatalf("entity table (90%% third-party) must suppress %q, got %+v", frameworkID, recs)
+		}
+		if !hasWarning(warnings, "third-party filter") {
+			t.Errorf("warnings = %v, want a third-party suppression warning", warnings)
+		}
+	})
+
+	t.Run("nil_entities_falls_back_to_flag", func(t *testing.T) {
+		recs, _ := Evaluate(Input{
+			Stacks: []contract.DetectedStack{stack("wordpress", "4.9.0")},
+			Audits: audits,
+		})
+		if findRec(recs, frameworkID) == nil {
+			t.Fatalf("without an entity table and with IsThirdParty unset, %q must be retained, got %+v", frameworkID, recs)
+		}
+	})
+}
+
+func TestPresetRuleMatchNarrowsItems(t *testing.T) {
+	recs, _ := Evaluate(Input{
+		Stacks: []contract.DetectedStack{stack("wordpress", "6.4.0")},
+		Audits: []contract.Audit{auditWith("render-blocking-resources", 0.5,
+			auditItem("https://example.com/wp-content/themes/storefront/style.css", 4200, nil),
+			auditItem("https://cdn.thirdparty.test/vendor.css", 100, nil))},
+	})
+	if len(recs) != 1 {
+		t.Fatalf("got %d recommendations, want 1", len(recs))
+	}
+	if len(recs[0].OffendingItems) != 1 {
+		t.Fatalf("matched items = %d, want the theme stylesheet only", len(recs[0].OffendingItems))
+	}
+	if url := recs[0].OffendingItems[0].URL; url == nil || !strings.Contains(*url, "wp-content/themes") {
+		t.Errorf("matched item = %v, want the theme stylesheet", url)
+	}
+}
