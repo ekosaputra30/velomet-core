@@ -378,3 +378,14 @@ func TestPresetModeAuto(t *testing.T) {
 		t.Errorf("meta.presetMode = %q, want auto", report.Meta.PresetMode)
 	}
 }
+
+func TestFieldDataWarningReachesStderr(t *testing.T) {
+	code, _, stderr := runCLI(t, []string{"https://example.com", "--format", "json"}, fakeClient(200, psiOKJSON))
+	if code != 0 {
+		t.Fatalf("exit = %d, want 0; stderr=%q", code, stderr)
+	}
+	const want = "velomet: warning: field data unavailable for this origin. Field metrics omitted."
+	if !strings.Contains(stderr, want) {
+		t.Fatalf("stderr = %q, want %q", stderr, want)
+	}
+}
