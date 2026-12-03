@@ -23,12 +23,12 @@
 Merangkai seluruh paket menjadi satu binary yang bisa dipakai, membuktikan keenam skenario E2E, dan mempublikasikan rilis 0.1.0 beserta schema.
 
 - **In-Scope**:
-  - [ ] `internal/engine`: `AnalyzeURL` (PSI + prober paralel) dan `AnalyzeFromRawPSI` (tanpa jaringan).
-  - [ ] `cmd/velomet`: wiring flag, stdout/stderr discipline, exit code 0/2.
-  - [ ] Fixture E2E lengkap + 6 skenario index §7.
-  - [ ] `web/` dihapus (D2) dan `internal/server/` sudah dihapus di Phase 01.
-  - [ ] Release workflow cross-compile static + publikasi schema.
-  - [ ] `README.md` + `CHANGELOG.md`.
+  - [x] `internal/engine`: `AnalyzeURL` (PSI + prober paralel) dan `AnalyzeFromRawPSI` (tanpa jaringan).
+  - [x] `cmd/velomet`: wiring flag, stdout/stderr discipline, exit code 0/2.
+  - [x] Fixture E2E lengkap + 6 skenario index §7.
+  - [x] `web/` dihapus (D2) dan `internal/server/` sudah dihapus di Phase 01.
+  - [x] Release workflow cross-compile static + publikasi schema.
+  - [x] `README.md` + `CHANGELOG.md`.
 - **Out-of-Scope**:
   - `velomet serve` (HTTP/unix socket), `--runs 3`, `--min-score` — semuanya v0.2+.
   - Homebrew/npm packaging.
@@ -221,15 +221,15 @@ Kontrak beku: `run` adalah satu-satunya tempat yang menyentuh `os.Exit`/`os.Args
 
 ## ✅ 6. Definition of Done (DoD) Checklist
 
-- [ ] Seluruh test fase ini ditulis lebih dulu dan terbukti GAGAL.
-- [ ] `go test -race -count=1 ./...` 100% pass, 0 skip.
-- [ ] Enam skenario E2E index §7 lolos; log dilampirkan ke Kanban Tab 4.
-- [ ] `CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" ./cmd/velomet` sukses, ukuran ≤18 MB.
-- [ ] Binary memancarkan exit 0 atau 2 saja (dibuktikan `TestExitNeverOne`).
-- [ ] `TestStdoutPurityJSON` membuktikan stdout hanya berisi report.
-- [ ] `web/` terhapus; `git status` bersih setelah commit.
-- [ ] `velomet schema` memancarkan schema yang identik byte dengan `schemas/engine-report.v1.schema.json`.
-- [ ] Release workflow mem-build 4 platform (linux/darwin × amd64/arm64) + mengunggah schema.
-- [ ] `CHANGELOG.md` entri `0.1.0` dengan timestamp `YYYY-MM-DD HH:MM (UTC+8)`.
-- [ ] Atomic commit: `feat(engine): wire analyze pipeline, e2e suite and v0.1.0 release [phase-06]`.
-- [ ] `index.md` status ✅ COMPLETED + tanggal + duration.
+- [x] Seluruh test fase ini ditulis lebih dulu dan terbukti GAGAL.
+- [x] `go test -race -count=1 ./...` 100% pass, 0 skip.
+- [x] Enam skenario E2E index §7 lolos; log dilampirkan ke Kanban Tab 4.
+- [x] `CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" ./cmd/velomet` sukses, ukuran ≤18 MB.
+- [x] Binary memancarkan exit 0 atau 2 saja (dibuktikan `TestExitNeverOne`).
+- [x] `TestStdoutPurityJSON` membuktikan stdout hanya berisi report.
+- [x] `web/` terhapus; `git status` bersih setelah commit.
+- [x] `velomet schema` memancarkan schema yang identik byte dengan `schemas/engine-report.v1.schema.json`.
+- [x] Release workflow mem-build 4 platform (linux/darwin × amd64/arm64) + mengunggah schema.
+- [x] `CHANGELOG.md` entri `0.1.0` dengan timestamp `YYYY-MM-DD HH:MM (UTC+8)`.
+- [x] Atomic commit: `feat(engine): wire analyze pipeline, e2e suite and v0.1.0 release [phase-06]`.
+- [x] `index.md` status ✅ COMPLETED + tanggal + duration.
