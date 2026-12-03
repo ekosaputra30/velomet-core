@@ -1,0 +1,16 @@
+{
+  "probe": {
+    "HTTPStatus": 200,
+    "Headers": {},
+    "CookieNames": [],
+    "HTMLSnippet": "<html><body>hello world</body></html>",
+    "AssetURLs": []
+  },
+  "psi": {
+    "lighthouseResult": {
+      "categories": {},
+      "audits": {}
+    }
+  },
+  "want": []
+}

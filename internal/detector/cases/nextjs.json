@@ -1,0 +1,26 @@
+{
+  "probe": {
+    "HTTPStatus": 200,
+    "Server": "Vercel",
+    "CDN": "Vercel",
+    "Headers": {
+      "server": "Vercel",
+      "x-vercel-id": "iad1::abcdef123456"
+    },
+    "CookieNames": [],
+    "HTMLSnippet": "<div id=\"__next\"></div>",
+    "AssetURLs": [
+      "https://example.com/_next/static/chunks/main-app-8f2c1d.js"
+    ]
+  },
+  "psi": {
+    "lighthouseResult": {
+      "categories": {},
+      "audits": {}
+    }
+  },
+  "want": [
+    {"id": "nextjs", "category": "frontend", "minConfidence": 0.95, "source": "asset_url"},
+    {"id": "vercel", "category": "edge", "minConfidence": 0.95, "source": "http_header"}
+  ]
+}

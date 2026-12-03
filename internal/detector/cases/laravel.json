@@ -1,0 +1,24 @@
+{
+  "probe": {
+    "HTTPStatus": 200,
+    "Server": "nginx",
+    "Headers": {
+      "x-powered-by": "PHP/8.3.6"
+    },
+    "CookieNames": ["laravel_session", "XSRF-TOKEN"],
+    "HTMLSnippet": "<meta name=\"csrf-token\" content=\"abc123\">",
+    "AssetURLs": [
+      "https://example.com/build/assets/app-9f3c1a.js"
+    ]
+  },
+  "psi": {
+    "lighthouseResult": {
+      "categories": {},
+      "audits": {}
+    }
+  },
+  "want": [
+    {"id": "laravel", "category": "backend", "minConfidence": 0.90, "source": "asset_url"},
+    {"id": "php", "category": "backend", "minConfidence": 0.95, "source": "http_header"}
+  ]
+}

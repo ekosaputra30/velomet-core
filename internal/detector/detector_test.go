@@ -1,0 +1,215 @@
+package detector
+
+import (
+	"embed"
+	"encoding/json"
+	"fmt"
+	"testing"
+
+	"github.com/ekosaputra30/velomet-core/internal/contract"
+)
+
+//go:embed cases/*.json
+var caseFS embed.FS
+
+type caseWant struct {
+	ID            string  `json:"id"`
+	Category      string  `json:"category"`
+	MinConfidence float64 `json:"minConfidence"`
+	Source        string  `json:"source"`
+}
+
+type caseFile struct {
+	Probe *contract.ProbeData      `json:"probe"`
+	PSI   *contract.RawPSIResponse `json:"psi"`
+	Want  []caseWant               `json:"want"`
+}
+
+func loadCase(t *testing.T, name string) caseFile {
+	t.Helper()
+	payload, err := caseFS.ReadFile("cases/" + name + ".json")
+	if err != nil {
+		t.Fatalf("read fixture %s: %v", name, err)
+	}
+	var fixture caseFile
+	if err := json.Unmarshal(payload, &fixture); err != nil {
+		t.Fatalf("unmarshal fixture %s: %v", name, err)
+	}
+	return fixture
+}
+
+// assertWant checks every expected stack is present with its declared attributes.
+func assertWant(t *testing.T, got []contract.DetectedStack, want []caseWant) {
+	t.Helper()
+	if len(got) != len(want) {
+		t.Fatalf("detected %d stacks, want %d: %+v", len(got), len(want), got)
+	}
+	for _, expected := range want {
+		stack, ok := findStack(got, expected.ID)
+		if !ok {
+			t.Fatalf("missing expected stack %q in %+v", expected.ID, got)
+		}
+		if stack.Category != expected.Category {
+			t.Errorf("stack %q category = %q, want %q", expected.ID, stack.Category, expected.Category)
+		}
+		if stack.Confidence < expected.MinConfidence {
+			t.Errorf("stack %q confidence = %v, want >= %v", expected.ID, stack.Confidence, expected.MinConfidence)
+		}
+		if stack.Source != expected.Source {
+			t.Errorf("stack %q source = %q, want %q", expected.ID, stack.Source, expected.Source)
+		}
+		if len(stack.Evidence) == 0 {
+			t.Errorf("stack %q has empty evidence", expected.ID)
+		}
+	}
+}
+
+func findStack(stacks []contract.DetectedStack, id string) (contract.DetectedStack, bool) {
+	for _, stack := range stacks {
+		if stack.ID == id {
+			return stack, true
+		}
+	}
+	return contract.DetectedStack{}, false
+}
+
+func TestDetectWordPress(t *testing.T) {
+	fixture := loadCase(t, "wordpress")
+	got := Detect(Input{Probe: fixture.Probe, PSI: fixture.PSI})
+	assertWant(t, got, fixture.Want)
+
+	wordpress, ok := findStack(got, "wordpress")
+	if !ok {
+		t.Fatal("wordpress not detected")
+	}
+	if wordpress.Category != "cms" {
+		t.Fatalf("wordpress.category = %q, want cms (NOT backend)", wordpress.Category)
+	}
+	if wordpress.Confidence != contract.ConfidenceExplicitStrong {
+		t.Errorf("wordpress confidence = %v, want %v (meta generator wins)", wordpress.Confidence, contract.ConfidenceExplicitStrong)
+	}
+	if len(wordpress.Evidence) < 2 {
+		t.Errorf("wordpress should accumulate multiple evidence entries, got %v", wordpress.Evidence)
+	}
+}
+
+func TestDetectNextJSVercel(t *testing.T) {
+	fixture := loadCase(t, "nextjs")
+	got := Detect(Input{Probe: fixture.Probe, PSI: fixture.PSI})
+	assertWant(t, got, fixture.Want)
+}
+
+func TestDetectVueVite(t *testing.T) {
+	fixture := loadCase(t, "vue")
+	got := Detect(Input{Probe: fixture.Probe, PSI: fixture.PSI})
+	assertWant(t, got, fixture.Want)
+}
+
+func TestDetectLaravel(t *testing.T) {
+	fixture := loadCase(t, "laravel")
+	got := Detect(Input{Probe: fixture.Probe, PSI: fixture.PSI})
+	assertWant(t, got, fixture.Want)
+
+	laravel, ok := findStack(got, "laravel")
+	if !ok {
+		t.Fatal("laravel not detected")
+	}
+	if laravel.Confidence != contract.ConfidenceStrongSecondary {
+		t.Errorf("laravel confidence = %v, want %v (asset+cookie rule)", laravel.Confidence, contract.ConfidenceStrongSecondary)
+	}
+}
+
+func TestDetectCloudflareOnly(t *testing.T) {
+	fixture := loadCase(t, "cloudflare-only")
+	got := Detect(Input{Probe: fixture.Probe, PSI: fixture.PSI})
+	assertWant(t, got, fixture.Want)
+}
+
+func TestUnknownSite(t *testing.T) {
+	fixture := loadCase(t, "unknown")
+	got := Detect(Input{Probe: fixture.Probe, PSI: fixture.PSI})
+	if got == nil {
+		t.Fatal("Detect returned nil, want non-nil empty slice")
+	}
+	if len(got) != 0 {
+		t.Fatalf("unknown site detected %d stacks, want 0: %+v", len(got), got)
+	}
+}
+
+func TestDetectNilInputs(t *testing.T) {
+	got := Detect(Input{})
+	if got == nil {
+		t.Fatal("Detect(Input{}) returned nil")
+	}
+	if len(got) != 0 {
+		t.Fatalf("Detect(Input{}) = %+v, want empty", got)
+	}
+}
+
+func TestPresetOverride(t *testing.T) {
+	fixture := loadCase(t, "wordpress")
+	got := Detect(Input{Probe: fixture.Probe, PSI: fixture.PSI, PresetID: "nextjs"})
+
+	nextjs, ok := findStack(got, "nextjs")
+	if !ok {
+		t.Fatal("preset override did not add nextjs")
+	}
+	if nextjs.Confidence != contract.ConfidencePresetOverride {
+		t.Errorf("preset confidence = %v, want exactly 1.0", nextjs.Confidence)
+	}
+	if nextjs.Source != "manual_override" {
+		t.Errorf("preset source = %q, want manual_override", nextjs.Source)
+	}
+	if _, ok := findStack(got, "wordpress"); !ok {
+		t.Error("preset override must NOT remove other detections")
+	}
+	if got[0].ID != "nextjs" {
+		t.Errorf("preset override must sort first, got head %q", got[0].ID)
+	}
+}
+
+func TestPresetOverrideUpgradesExisting(t *testing.T) {
+	probe := &contract.ProbeData{Headers: map[string]string{"x-powered-by": "PHP/8.2"}}
+	got := Detect(Input{Probe: probe, PresetID: "php"})
+	php, ok := findStack(got, "php")
+	if !ok {
+		t.Fatal("php not detected")
+	}
+	if php.Confidence != contract.ConfidencePresetOverride || php.Source != "manual_override" {
+		t.Errorf("existing stack not upgraded: %+v", php)
+	}
+}
+
+func TestConfidenceFloor(t *testing.T) {
+	cands := []candidate{
+		{ID: "dropped", Name: "Dropped", Category: "other", Source: "asset_url", Confidence: 0.49, Evidence: []string{"x"}},
+		{ID: "kept", Name: "Kept", Category: "other", Source: "asset_url", Confidence: 0.50, Evidence: []string{"y"}},
+	}
+	got := assemble(cands)
+	if _, ok := findStack(got, "dropped"); ok {
+		t.Error("confidence 0.49 must be dropped")
+	}
+	if _, ok := findStack(got, "kept"); !ok {
+		t.Error("confidence 0.50 must be kept")
+	}
+}
+
+func TestDeterministicOrder(t *testing.T) {
+	fixture := loadCase(t, "wordpress")
+	first := Detect(Input{Probe: fixture.Probe, PSI: fixture.PSI})
+	baseline := fmt.Sprintf("%+v", first)
+	for i := 0; i < 50; i++ {
+		next := Detect(Input{Probe: fixture.Probe, PSI: fixture.PSI})
+		if fmt.Sprintf("%+v", next) != baseline {
+			t.Fatalf("run %d diverged:\n%s\n%s", i, baseline, fmt.Sprintf("%+v", next))
+		}
+	}
+	for i := 1; i < len(first); i++ {
+		if first[i-1].Confidence < first[i].Confidence {
+			t.Errorf("order not confidence-desc at %d: %+v", i, first)
+		}
+		if first[i-1].Confidence == first[i].Confidence && first[i-1].ID > first[i].ID {
+			t.Errorf("order not id-asc tie-break at %d: %+v", i, first)
+		}
+	}
+}

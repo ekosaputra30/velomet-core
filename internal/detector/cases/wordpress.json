@@ -1,0 +1,30 @@
+{
+  "probe": {
+    "HTTPStatus": 200,
+    "Server": "cloudflare",
+    "CDN": "Cloudflare",
+    "Headers": {
+      "server": "cloudflare",
+      "cf-ray": "8f1a2b3c4d5e-SIN",
+      "x-powered-by": "PHP/8.2.18"
+    },
+    "CookieNames": ["PHPSESSID", "wordpress_logged_in"],
+    "HTMLSnippet": "<meta name=\"generator\" content=\"WordPress 6.7.1\">",
+    "AssetURLs": [
+      "https://example.com/wp-content/themes/storefront/style.css",
+      "https://example.com/wp-content/plugins/woocommerce/assets/js/frontend.js"
+    ]
+  },
+  "psi": {
+    "lighthouseResult": {
+      "categories": {},
+      "audits": {}
+    }
+  },
+  "want": [
+    {"id": "wordpress", "category": "cms", "minConfidence": 0.95, "source": "html_meta"},
+    {"id": "php", "category": "backend", "minConfidence": 0.95, "source": "http_header"},
+    {"id": "cloudflare", "category": "edge", "minConfidence": 0.95, "source": "http_header"},
+    {"id": "woocommerce", "category": "other", "minConfidence": 0.85, "source": "asset_url"}
+  ]
+}

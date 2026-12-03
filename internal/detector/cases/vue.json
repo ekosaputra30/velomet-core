@@ -1,0 +1,20 @@
+{
+  "probe": {
+    "HTTPStatus": 200,
+    "Headers": {},
+    "CookieNames": [],
+    "HTMLSnippet": "<div id=\"app\" data-v-7ba5bd90></div>",
+    "AssetURLs": [
+      "https://example.com/src/main.ts"
+    ]
+  },
+  "psi": {
+    "lighthouseResult": {
+      "categories": {},
+      "audits": {}
+    }
+  },
+  "want": [
+    {"id": "vue", "category": "frontend", "minConfidence": 0.85, "source": "asset_url"}
+  ]
+}

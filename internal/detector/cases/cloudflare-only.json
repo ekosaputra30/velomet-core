@@ -1,0 +1,23 @@
+{
+  "probe": {
+    "HTTPStatus": 200,
+    "Server": "cloudflare",
+    "Headers": {
+      "cf-ray": "8f1a2b3c4d5e-SIN"
+    },
+    "CookieNames": [],
+    "HTMLSnippet": "<html><body>static site</body></html>",
+    "AssetURLs": [
+      "https://example.com/assets/site.css"
+    ]
+  },
+  "psi": {
+    "lighthouseResult": {
+      "categories": {},
+      "audits": {}
+    }
+  },
+  "want": [
+    {"id": "cloudflare", "category": "edge", "minConfidence": 0.95, "source": "http_header"}
+  ]
+}
