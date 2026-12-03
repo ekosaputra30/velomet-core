@@ -151,6 +151,32 @@ func TestStdoutPurityJSON(t *testing.T) {
 	if report.SchemaVersion != contract.SchemaVersion {
 		t.Errorf("schemaVersion = %q, want %q", report.SchemaVersion, contract.SchemaVersion)
 	}
+	assertConformsToSchema(t, stdout)
+}
+
+// assertConformsToSchema proves the emitted JSON satisfies the frozen
+// engine-report.v1 schema, not merely that it parses.
+func assertConformsToSchema(t *testing.T, payload string) {
+	t.Helper()
+	doc, err := jsonschema.UnmarshalJSON(strings.NewReader(string(contract.SchemaJSON())))
+	if err != nil {
+		t.Fatalf("unmarshal schema: %v", err)
+	}
+	compiler := jsonschema.NewCompiler()
+	if err := compiler.AddResource("schema.json", doc); err != nil {
+		t.Fatalf("add schema resource: %v", err)
+	}
+	schema, err := compiler.Compile("schema.json")
+	if err != nil {
+		t.Fatalf("compile schema: %v", err)
+	}
+	instance, err := jsonschema.UnmarshalJSON(strings.NewReader(payload))
+	if err != nil {
+		t.Fatalf("unmarshal report: %v", err)
+	}
+	if err := schema.Validate(instance); err != nil {
+		t.Fatalf("report violates engine-report.v1 schema: %v\n%s", err, payload)
+	}
 }
 
 func TestFlagDefaults(t *testing.T) {
