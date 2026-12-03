@@ -5,8 +5,8 @@
 **Parallel Wave:** Wave 2B (paralel dengan 2A dan 2C)
 **Author:** Anke van der Meer & Lead Orchestrator
 **Authoring CLI:** `claude`
-**Status:** 🟡 Ready
-**Completed Date:** –
+**Status:** ✅ Done (`91d7915`)
+**Completed Date:** 2026-12-03 (UTC+8)
 **Created:** 2026-11-29 09:34 (UTC+8)
 **Duration:** –
 
@@ -17,8 +17,8 @@
 Mengubah sinyal mentah (prober) dan respons PSI menjadi model ternormalisasi yang siap dipakai rule engine. Dua paket, keduanya **murni** — nol I/O jaringan, nol pembacaan file, nol waktu sistem.
 
 - **In-Scope**:
-  - [ ] `internal/detector`: multi-layer deteksi (backend/frontend/cms/edge), confidence bertingkat, `--preset` override.
-  - [ ] `internal/normalizer`: 7 lab metric, field (CrUX opsional), audit `details.items` top-10 dengan `metricSavings`.
+  - [x] `internal/detector`: multi-layer deteksi (backend/frontend/cms/edge), confidence bertingkat, `--preset` override.
+  - [x] `internal/normalizer`: 7 lab metric, field (CrUX opsional), audit `details.items` top-10 dengan `metricSavings`.
 - **Out-of-Scope**:
   - Pemuatan preset YAML (Phase 04) — detector menerima `presetID` sebagai string, bukan file.
   - Penyusunan rekomendasi (Phase 04).
@@ -175,12 +175,12 @@ Kontrak beku: `Detect` deterministik untuk input identik (dibuktikan `-count=50`
 
 ## ✅ 6. Definition of Done (DoD) Checklist
 
-- [ ] Test deteksi ditulis lebih dulu dan terbukti GAGAL.
-- [ ] `go test -race -count=1 ./internal/detector/... ./internal/normalizer/...` 100% pass, 0 skip.
-- [ ] `go test -count=50 ./internal/detector/...` byte-identical (determinisme terbukti).
-- [ ] `wordpress.category == "cms"` diuji eksplisit.
-- [ ] `TestConfidenceValuesInFrozenSet` membuktikan tidak ada nilai confidence di luar himpunan beku `constants.go` (G4).
-- [ ] `TestTopNTen` membuktikan pemotongan sebelum append.
-- [ ] Tidak ada I/O jaringan/file/waktu di kedua paket (`grep -rn "os\.\|net\.\|time\.Now" internal/detector internal/normalizer` → 0 selain `time` untuk tipe).
-- [ ] `gofmt -l`, `go vet`, `golangci-lint` bersih.
-- [ ] Atomic commit: `feat(detect): add multi-layer stack detector and normalizer [phase-03]`.
+- [x] Test deteksi ditulis lebih dulu dan terbukti GAGAL.
+- [x] `go test -race -count=1 ./internal/detector/... ./internal/normalizer/...` 100% pass, 0 skip.
+- [x] `go test -count=50 ./internal/detector/...` byte-identical (determinisme terbukti).
+- [x] `wordpress.category == "cms"` diuji eksplisit.
+- [x] `TestConfidenceValuesInFrozenSet` membuktikan tidak ada nilai confidence di luar himpunan beku `constants.go` (G4).
+- [x] `TestTopNTen` membuktikan pemotongan sebelum append.
+- [x] Tidak ada I/O jaringan/file/waktu di kedua paket (`grep -rn "os\.\|net\.\|time\.Now" internal/detector internal/normalizer` → 0 selain `time` untuk tipe).
+- [x] `gofmt -l`, `go vet`, `golangci-lint` bersih.
+- [x] Atomic commit: `feat(detect): add multi-layer stack detector and normalizer [phase-03]`.

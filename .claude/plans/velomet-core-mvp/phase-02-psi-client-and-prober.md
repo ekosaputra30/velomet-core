@@ -5,8 +5,8 @@
 **Parallel Wave:** Wave 2A (paralel dengan 2B dan 2C)
 **Author:** Anke van der Meer & Lead Orchestrator
 **Authoring CLI:** `claude`
-**Status:** 🟡 Ready
-**Completed Date:** –
+**Status:** ✅ Done (`32dbb95`)
+**Completed Date:** 2026-12-03 (UTC+8)
 **Created:** 2026-11-29 09:34 (UTC+8)
 **Duration:** –
 
@@ -17,9 +17,9 @@
 Satu-satunya fase yang boleh membuka koneksi jaringan keluar. Menghasilkan dua sumber data mentah untuk pipeline: respons PSI v5 dan sinyal prober HTTP, plus guard SSRF yang menjadi gerbang tunggal kedua aliran tersebut.
 
 - **In-Scope**:
-  - [ ] `internal/netguard/`: guard SSRF dial-time + per-hop redirect, dipakai prober **dan** opsional oleh PSI client.
-  - [ ] `internal/psi/`: client PSI v5 dengan BYOK header-only, backoff 429/500, injeksi clock/sleeper, injeksi `*http.Client`.
-  - [ ] `internal/prober/`: HEAD + GET ≤128 KB, ekstraksi sinyal, benzinkan degradasi vs fatal.
+  - [x] `internal/netguard/`: guard SSRF dial-time + per-hop redirect, dipakai prober **dan** opsional oleh PSI client.
+  - [x] `internal/psi/`: client PSI v5 dengan BYOK header-only, backoff 429/500, injeksi clock/sleeper, injeksi `*http.Client`.
+  - [x] `internal/prober/`: HEAD + GET ≤128 KB, ekstraksi sinyal, benzinkan degradasi vs fatal.
 - **Out-of-Scope**:
   - Klasifikasi stack (Phase 03) — prober hanya mengumpulkan sinyal mentah.
   - Normalisasi metrik (Phase 03).
@@ -213,12 +213,12 @@ Kontrak perilaku yang **tidak boleh berubah** setelah fase ini:
 
 ## ✅ 6. Definition of Done (DoD) Checklist
 
-- [ ] Setiap paket dimulai dari test yang terbukti GAGAL (TDD RED).
-- [ ] `go test -race -count=1 ./internal/netguard/... ./internal/psi/... ./internal/prober/...` 100% pass, 0 skip.
-- [ ] Tidak ada unit test yang membuka koneksi non-loopback (dibuktikan dengan dial-blocker helper).
-- [ ] `TestSSRFBlocked` menutup 14 kasus; `TestRedirectToMetadata` membuktikan 0 accept.
-- [ ] `TestCookieValueNeverPersisted` hijau; grep sentinel di output JSON = 0.
-- [ ] `TestKeyHeaderOnly` membuktikan key tidak pernah di query string.
-- [ ] `gofmt -l`, `go vet`, `golangci-lint` bersih.
-- [ ] Tidak ada file di luar batas air-gapped fase ini.
-- [ ] Atomic commit: `feat(psi): add ssrf guard, psi client and bounded prober [phase-02]`.
+- [x] Setiap paket dimulai dari test yang terbukti GAGAL (TDD RED).
+- [x] `go test -race -count=1 ./internal/netguard/... ./internal/psi/... ./internal/prober/...` 100% pass, 0 skip.
+- [x] Tidak ada unit test yang membuka koneksi non-loopback (dibuktikan dengan dial-blocker helper).
+- [x] `TestSSRFBlocked` menutup 14 kasus; `TestRedirectToMetadata` membuktikan 0 accept.
+- [x] `TestCookieValueNeverPersisted` hijau; grep sentinel di output JSON = 0.
+- [x] `TestKeyHeaderOnly` membuktikan key tidak pernah di query string.
+- [x] `gofmt -l`, `go vet`, `golangci-lint` bersih.
+- [x] Tidak ada file di luar batas air-gapped fase ini.
+- [x] Atomic commit: `feat(psi): add ssrf guard, psi client and bounded prober [phase-02]`.
