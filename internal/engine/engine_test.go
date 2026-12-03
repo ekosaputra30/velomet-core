@@ -1,0 +1,404 @@
+package engine
+
+import (
+	"context"
+	"errors"
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/ekosaputra30/velomet-core/internal/contract"
+	"github.com/ekosaputra30/velomet-core/internal/netguard"
+	"github.com/ekosaputra30/velomet-core/internal/prober"
+	"github.com/ekosaputra30/velomet-core/internal/psi"
+)
+
+const fixedFetchedAt = "2026-11-29T09:34:00Z"
+
+func ptr[T any](v T) *T { return &v }
+
+// fixedClock always reports the same instant.
+type fixedClock struct{ t time.Time }
+
+func (c fixedClock) Now() time.Time { return c.t }
+
+// stepClock reports each configured instant in order, repeating the last.
+type stepClock struct {
+	times []time.Time
+	index int
+}
+
+func (c *stepClock) Now() time.Time {
+	if len(c.times) == 0 {
+		return time.Time{}
+	}
+	t := c.times[min(c.index, len(c.times)-1)]
+	c.index++
+	return t
+}
+
+// panicPSI fails the test if the network path is ever entered.
+type panicPSI struct{ t *testing.T }
+
+func (p panicPSI) Fetch(context.Context, string, psi.Options) (*contract.RawPSIResponse, error) {
+	p.t.Fatal("AnalyzeFromRawPSI must not call the PSI client")
+	return nil, nil
+}
+
+type stubPSI struct {
+	raw *contract.RawPSIResponse
+	err error
+}
+
+func (s stubPSI) Fetch(context.Context, string, psi.Options) (*contract.RawPSIResponse, error) {
+	return s.raw, s.err
+}
+
+func wordpressRaw() *contract.RawPSIResponse {
+	networkItems := make([]contract.RawAuditItem, 42)
+	return &contract.RawPSIResponse{
+		LighthouseResult: contract.RawLighthouseResult{
+			Categories: map[string]contract.RawCategory{
+				"performance":    {Score: ptr(0.68)},
+				"accessibility":  {Score: ptr(0.91)},
+				"best-practices": {Score: ptr(0.87)},
+				"seo":            {Score: ptr(0.96)},
+			},
+			Audits: map[string]contract.RawAudit{
+				"render-blocking-resources": {
+					ID:               "render-blocking-resources",
+					Title:            "Eliminate render-blocking resources",
+					Score:            ptr(0.5),
+					ScoreDisplayMode: ptr(contract.DisplayModeMetricSavings),
+					Details: &contract.RawAuditDetails{
+						Items: []contract.RawAuditItem{{
+							URL:         ptr("/wp-content/themes/storefront/style.css"),
+							TotalBytes:  ptr(86220.0),
+							WastedBytes: ptr(86220.0),
+							WastedMs:    ptr(1240.0),
+						}},
+						OverallSavingsMs: 1240,
+					},
+				},
+				"total-byte-weight": {
+					ID:           "total-byte-weight",
+					NumericValue: ptr(512000.0),
+				},
+				"network-requests": {
+					ID:      "network-requests",
+					Details: &contract.RawAuditDetails{Items: networkItems},
+				},
+				"first-contentful-paint": {ID: "first-contentful-paint", NumericValue: ptr(1800.0)},
+				"largest-contentful-paint": {
+					ID: "largest-contentful-paint", NumericValue: ptr(3400.0),
+				},
+				"total-blocking-time":     {ID: "total-blocking-time", NumericValue: ptr(310.0)},
+				"cumulative-layout-shift": {ID: "cumulative-layout-shift", NumericValue: ptr(0.04)},
+				"speed-index":             {ID: "speed-index", NumericValue: ptr(3900.0)},
+				"interactive":             {ID: "interactive", NumericValue: ptr(4600.0)},
+				"server-response-time":    {ID: "server-response-time", NumericValue: ptr(118.0)},
+			},
+			Entities: []contract.RawEntity{{
+				Name: "example.com", IsFirstParty: true, Domains: []string{"example.com"},
+			}},
+		},
+	}
+}
+
+func fixedOpts(t *testing.T) Options {
+	t.Helper()
+	return Options{
+		Strategy: "mobile",
+		PresetID: "wordpress",
+		Clock:    fixedClock{t: time.Date(2026, 11, 29, 9, 34, 0, 0, time.UTC)},
+		PSI:      panicPSI{t: t},
+		Prober:   ProbeFunc(func(context.Context, string, prober.Options) (*contract.ProbeData, error) { return nil, nil }),
+		Timeout:  time.Minute,
+	}
+}
+
+func TestAnalyzeFromRawPSIWordPress(t *testing.T) {
+	report, err := AnalyzeFromRawPSI(context.Background(), wordpressRaw(), nil, fixedOpts(t))
+	if err != nil {
+		t.Fatalf("AnalyzeFromRawPSI() error = %v", err)
+	}
+
+	if report.SchemaVersion != contract.SchemaVersion {
+		t.Errorf("schemaVersion = %q, want %q", report.SchemaVersion, contract.SchemaVersion)
+	}
+	if report.Meta.Strategy != "mobile" {
+		t.Errorf("meta.strategy = %q, want mobile", report.Meta.Strategy)
+	}
+	if report.Meta.PresetMode != "manual" {
+		t.Errorf("meta.presetMode = %q, want manual", report.Meta.PresetMode)
+	}
+	if report.Meta.FetchedAt != fixedFetchedAt {
+		t.Errorf("meta.fetchedAt = %q, want %q", report.Meta.FetchedAt, fixedFetchedAt)
+	}
+	if report.Scores.Performance.Score == nil || *report.Scores.Performance.Score != 68 {
+		t.Errorf("performance score = %v, want 68", report.Scores.Performance.Score)
+	}
+	if report.PageSummary.TotalBytes != 512000 {
+		t.Errorf("pageSummary.totalBytes = %d, want 512000", report.PageSummary.TotalBytes)
+	}
+	if report.PageSummary.RequestCount != 42 {
+		t.Errorf("pageSummary.requestCount = %d, want 42", report.PageSummary.RequestCount)
+	}
+
+	var wordpress *contract.DetectedStack
+	for i := range report.DetectedStacks {
+		if report.DetectedStacks[i].ID == "wordpress" {
+			wordpress = &report.DetectedStacks[i]
+		}
+	}
+	if wordpress == nil {
+		t.Fatalf("detectedStacks = %+v, want a wordpress entry", report.DetectedStacks)
+	}
+	if wordpress.Source != "manual_override" {
+		t.Errorf("wordpress.source = %q, want manual_override", wordpress.Source)
+	}
+	if wordpress.Confidence != contract.ConfidencePresetOverride {
+		t.Errorf("wordpress.confidence = %v, want %v", wordpress.Confidence, contract.ConfidencePresetOverride)
+	}
+	if len(report.Recommendations) == 0 {
+		t.Fatal("recommendations is empty, want at least one framework recommendation")
+	}
+	if report.Warnings == nil || report.Errors == nil {
+		t.Error("warnings/errors must be non-nil slices")
+	}
+}
+
+func TestNoNetworkOnRawPath(t *testing.T) {
+	opts := fixedOpts(t)
+	opts.Prober = ProbeFunc(func(context.Context, string, prober.Options) (*contract.ProbeData, error) {
+		t.Fatal("AnalyzeFromRawPSI must not call the prober")
+		return nil, nil
+	})
+
+	if _, err := AnalyzeFromRawPSI(context.Background(), wordpressRaw(), nil, opts); err != nil {
+		t.Fatalf("AnalyzeFromRawPSI() error = %v", err)
+	}
+}
+
+func TestProberDegradedProducesWarning(t *testing.T) {
+	opts := Options{
+		Strategy: "mobile",
+		Clock:    fixedClock{t: time.Date(2026, 11, 29, 9, 34, 0, 0, time.UTC)},
+		PSI:      stubPSI{raw: wordpressRaw()},
+		Prober: ProbeFunc(func(context.Context, string, prober.Options) (*contract.ProbeData, error) {
+			return &contract.ProbeData{Degraded: true, DegradedWhy: "timeout"}, nil
+		}),
+		Timeout: time.Minute,
+	}
+
+	report, err := AnalyzeURL(context.Background(), "https://example.com", opts)
+	if err != nil {
+		t.Fatalf("AnalyzeURL() error = %v, want degraded success", err)
+	}
+	if report.PageSummary.HTTPStatus != 0 {
+		t.Errorf("pageSummary.httpStatus = %d, want 0 when degraded", report.PageSummary.HTTPStatus)
+	}
+	found := false
+	for _, warning := range report.Warnings {
+		if strings.Contains(strings.ToLower(warning), "degraded") {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("warnings = %q, want a prober degraded entry", report.Warnings)
+	}
+}
+
+func TestSSRFPropagatesError(t *testing.T) {
+	opts := Options{
+		Strategy: "mobile",
+		Clock:    fixedClock{t: time.Date(2026, 11, 29, 9, 34, 0, 0, time.UTC)},
+		PSI:      stubPSI{raw: wordpressRaw()},
+		Prober: ProbeFunc(func(context.Context, string, prober.Options) (*contract.ProbeData, error) {
+			return nil, netguard.ErrSSRF
+		}),
+		Timeout: time.Minute,
+	}
+
+	_, err := AnalyzeURL(context.Background(), "https://example.com", opts)
+	if err == nil {
+		t.Fatal("AnalyzeURL() error = nil, want netguard.ErrSSRF")
+	}
+	if !errors.Is(err, netguard.ErrSSRF) {
+		t.Errorf("error = %v, want errors.Is(netguard.ErrSSRF)", err)
+	}
+	if code := CodeOf(err); code != contract.CodeSSRFBlocked {
+		t.Errorf("CodeOf(error) = %q, want %q", code, contract.CodeSSRFBlocked)
+	}
+}
+
+func TestClockInjection(t *testing.T) {
+	start := time.Date(2026, 11, 29, 9, 34, 0, 0, time.UTC)
+	clock := &stepClock{times: []time.Time{start, start.Add(1500 * time.Millisecond)}}
+	opts := fixedOpts(t)
+	opts.Clock = clock
+
+	report, err := AnalyzeFromRawPSI(context.Background(), wordpressRaw(), nil, opts)
+	if err != nil {
+		t.Fatalf("AnalyzeFromRawPSI() error = %v", err)
+	}
+	if report.Meta.FetchedAt != start.Format(time.RFC3339) {
+		t.Errorf("meta.fetchedAt = %q, want %q", report.Meta.FetchedAt, start.Format(time.RFC3339))
+	}
+	if report.Meta.AnalysisDurationMs != 1500 {
+		t.Errorf("meta.analysisDurationMs = %d, want 1500", report.Meta.AnalysisDurationMs)
+	}
+}
+
+func TestEngineDoesNotImportFormatter(t *testing.T) {
+	source, err := os.ReadFile("engine.go")
+	if err != nil {
+		t.Fatalf("read engine.go: %v", err)
+	}
+	// Built from parts so the D10 guard itself is not a grep hit.
+	forbidden := "internal" + "/" + "formatter"
+	if strings.Contains(string(source), forbidden) {
+		t.Fatal("engine.go imports the formatter package; D10 requires a pure library")
+	}
+}
+
+func TestSSRFWinsOverPSIError(t *testing.T) {
+	opts := fixedOpts(t)
+	opts.PSI = stubPSI{err: &psi.Error{Code: contract.CodePSIRateLimit, Msg: "psi: rate limited"}}
+	opts.Prober = ProbeFunc(func(context.Context, string, prober.Options) (*contract.ProbeData, error) {
+		return nil, netguard.ErrSSRF
+	})
+	_, err := AnalyzeURL(context.Background(), "https://example.com", opts)
+	if CodeOf(err) != contract.CodeSSRFBlocked {
+		t.Fatalf("CodeOf(error) = %q, want %q", CodeOf(err), contract.CodeSSRFBlocked)
+	}
+}
+
+func TestAnalyzeURLRejectsBadInput(t *testing.T) {
+	opts := fixedOpts(t)
+	cases := []struct {
+		name string
+		url  string
+		want string
+	}{
+		{"no scheme", "example.com", contract.CodeURLInvalid},
+		{"bad scheme", "ftp://example.com", contract.CodeURLInvalid},
+		{"control char", "https://exa mple.com", contract.CodeURLInvalid},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := AnalyzeURL(context.Background(), tc.url, opts)
+			if CodeOf(err) != tc.want {
+				t.Fatalf("CodeOf(error) = %q, want %q (err=%v)", CodeOf(err), tc.want, err)
+			}
+		})
+	}
+}
+
+func TestAnalyzeURLRequiresPSIClient(t *testing.T) {
+	opts := fixedOpts(t)
+	opts.PSI = nil
+	_, err := AnalyzeURL(context.Background(), "https://example.com", opts)
+	if CodeOf(err) != contract.CodePSIUpstream {
+		t.Fatalf("CodeOf(error) = %q, want %q", CodeOf(err), contract.CodePSIUpstream)
+	}
+}
+
+func TestAnalyzeURLPSIErrorIsFatal(t *testing.T) {
+	opts := fixedOpts(t)
+	opts.PSI = stubPSI{err: &psi.Error{Code: contract.CodePSIRateLimit, Msg: "psi: rate limited"}}
+	_, err := AnalyzeURL(context.Background(), "https://example.com", opts)
+	if CodeOf(err) != contract.CodePSIRateLimit {
+		t.Fatalf("CodeOf(error) = %q, want %q", CodeOf(err), contract.CodePSIRateLimit)
+	}
+}
+
+func TestAnalyzeURLPSIErrorWithoutCode(t *testing.T) {
+	opts := fixedOpts(t)
+	opts.PSI = stubPSI{err: errors.New("boom")}
+	_, err := AnalyzeURL(context.Background(), "https://example.com", opts)
+	if CodeOf(err) != contract.CodePSIUpstream {
+		t.Fatalf("CodeOf(error) = %q, want %q", CodeOf(err), contract.CodePSIUpstream)
+	}
+}
+
+func TestAnalyzeURLProberTransientErrorIsFatal(t *testing.T) {
+	opts := fixedOpts(t)
+	opts.PSI = stubPSI{raw: wordpressRaw()}
+	opts.Prober = ProbeFunc(func(context.Context, string, prober.Options) (*contract.ProbeData, error) {
+		return nil, &prober.Error{Code: contract.CodeURLInvalid, Msg: "prober: build request failed"}
+	})
+	_, err := AnalyzeURL(context.Background(), "https://example.com", opts)
+	if CodeOf(err) != contract.CodeURLInvalid {
+		t.Fatalf("CodeOf(error) = %q, want %q", CodeOf(err), contract.CodeURLInvalid)
+	}
+}
+
+func TestAnalyzeURLFillsProbeSummary(t *testing.T) {
+	opts := fixedOpts(t)
+	opts.PSI = stubPSI{raw: wordpressRaw()}
+	opts.Prober = ProbeFunc(func(context.Context, string, prober.Options) (*contract.ProbeData, error) {
+		return &contract.ProbeData{HTTPStatus: 200, Redirects: 2, Server: "nginx", CDN: "cloudflare"}, nil
+	})
+	report, err := AnalyzeURL(context.Background(), "https://example.com", opts)
+	if err != nil {
+		t.Fatalf("AnalyzeURL() error = %v", err)
+	}
+	if report.PageSummary.HTTPStatus != 200 || report.PageSummary.RedirectCount != 2 {
+		t.Errorf("pageSummary = %+v, want status 200 and 2 redirects", report.PageSummary)
+	}
+	if report.PageSummary.Server == nil || *report.PageSummary.Server != "nginx" {
+		t.Errorf("pageSummary.server = %v, want nginx", report.PageSummary.Server)
+	}
+	if report.PageSummary.CDN == nil || *report.PageSummary.CDN != "cloudflare" {
+		t.Errorf("pageSummary.cdn = %v, want cloudflare", report.PageSummary.CDN)
+	}
+	if report.Meta.RequestedURL != "https://example.com" {
+		t.Errorf("meta.requestedUrl = %q, want the raw URL", report.Meta.RequestedURL)
+	}
+}
+
+func TestAnalyzeURLWithoutProber(t *testing.T) {
+	opts := fixedOpts(t)
+	opts.PSI = stubPSI{raw: wordpressRaw()}
+	opts.Prober = nil
+	report, err := AnalyzeURL(context.Background(), "https://example.com", opts)
+	if err != nil {
+		t.Fatalf("AnalyzeURL() error = %v", err)
+	}
+	if report.PageSummary.HTTPStatus != 0 {
+		t.Errorf("pageSummary.httpStatus = %d, want 0 without a prober", report.PageSummary.HTTPStatus)
+	}
+}
+
+func TestPresetModes(t *testing.T) {
+	cases := []struct {
+		preset string
+		mode   string
+	}{
+		{"auto", "auto"},
+		{"", "auto"},
+		{"wordpress", "manual"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.mode+"/"+tc.preset, func(t *testing.T) {
+			opts := fixedOpts(t)
+			opts.PresetID = tc.preset
+			report, err := AnalyzeFromRawPSI(context.Background(), wordpressRaw(), nil, opts)
+			if err != nil {
+				t.Fatalf("AnalyzeFromRawPSI() error = %v", err)
+			}
+			if report.Meta.PresetMode != tc.mode {
+				t.Errorf("meta.presetMode = %q, want %q", report.Meta.PresetMode, tc.mode)
+			}
+		})
+	}
+}
+
+func TestAnalyzeFromRawPSINil(t *testing.T) {
+	_, err := AnalyzeFromRawPSI(context.Background(), nil, nil, fixedOpts(t))
+	if CodeOf(err) != contract.CodePSIMalformed {
+		t.Fatalf("CodeOf(error) = %q, want %q", CodeOf(err), contract.CodePSIMalformed)
+	}
+}

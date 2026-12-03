@@ -14,7 +14,8 @@ func main() {
 }
 
 // dispatch routes explicit subcommands: "" and "version" print version info,
-// "schema" emits the embedded schema verbatim, everything else exits fatal.
+// "schema" emits the embedded schema verbatim, "analyze" runs the engine, and
+// everything else exits fatal.
 func dispatch(args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
 		return runVersion(stdout)
@@ -26,8 +27,7 @@ func dispatch(args []string, stdout, stderr io.Writer) int {
 		_, _ = stdout.Write(contract.SchemaJSON())
 		return contract.ExitOK
 	case "analyze":
-		fmt.Fprintf(stderr, "velomet: error: analyze is not implemented yet (phase 06).\n")
-		return contract.ExitFatal
+		return run(args[1:], stdout, stderr, Deps{})
 	default:
 		fmt.Fprintf(stderr, "velomet: error: unknown command %q. Available: analyze, version, schema.\n", args[0])
 		return contract.ExitFatal

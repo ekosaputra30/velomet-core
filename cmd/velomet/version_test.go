@@ -87,18 +87,21 @@ func TestUnknownCommandExitTwo(t *testing.T) {
 	}
 }
 
-func TestAnalyzeStubExitTwo(t *testing.T) {
+// TestAnalyzeDispatchWired replaces the Phase 01b stub test: Phase 06a wires
+// `analyze` to run(), so the stub message must be gone. No URL is passed, so
+// the call fails during flag validation and never touches the network.
+func TestAnalyzeDispatchWired(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
-	code := dispatch([]string{"analyze", "https://example.com"}, &stdout, &stderr)
+	code := dispatch([]string{"analyze"}, &stdout, &stderr)
 	if code != contract.ExitFatal {
 		t.Errorf("dispatch(analyze) = %d, want %d", code, contract.ExitFatal)
 	}
 	if stdout.Len() != 0 {
 		t.Errorf("dispatch(analyze) wrote stdout: %q", stdout.String())
 	}
-	if !strings.Contains(stderr.String(), "not implemented") {
-		t.Errorf("stderr = %q, want it to contain %q", stderr.String(), "not implemented")
+	if strings.Contains(stderr.String(), "not implemented") {
+		t.Errorf("stderr = %q, stub message must be removed", stderr.String())
 	}
 }
 
