@@ -1,0 +1,232 @@
+{
+  "wordpress": {
+    "render-blocking-resources": {
+      "title": "Eliminate render-blocking resources in WordPress themes",
+      "description": "Theme and plugin stylesheets and scripts block first paint. Enqueue them conditionally and defer non-critical assets.",
+      "url": "https://developer.wordpress.org/advanced-administration/performance/optimization/",
+      "steps": [
+        "Identify the blocking asset in the Lighthouse items.",
+        "Defer non-critical styles and scripts with wp_enqueue_* and a footer strategy.",
+        "Verify the audit score improves after the change."
+      ]
+    },
+    "unused-javascript": {
+      "title": "Reduce unused JavaScript from WordPress plugins",
+      "description": "Plugin bundles load on every page even when their features are unused.",
+      "url": "https://developer.wordpress.org/reference/functions/wp_enqueue_script/",
+      "steps": [
+        "Identify the plugin asset in the Lighthouse items.",
+        "Configure the plugin to load scripts only on pages that need them.",
+        "Defer remaining non-critical scripts."
+      ]
+    },
+    "modern-image-formats": {
+      "title": "Serve modern image formats for WordPress uploads",
+      "description": "Media library images are served as JPEG or PNG instead of WebP or AVIF.",
+      "url": "https://developer.wordpress.org/advanced-administration/performance/optimization/",
+      "steps": [
+        "Regenerate media library thumbnails as WebP or AVIF.",
+        "Serve modern formats with a fallback for older browsers.",
+        "Verify image quality after conversion."
+      ]
+    },
+    "uses-long-cache-ttl": {
+      "title": "Add page and asset caching to WordPress",
+      "description": "Anonymous responses are regenerated per request instead of served from cache.",
+      "url": "https://developer.wordpress.org/advanced-administration/performance/cache/",
+      "steps": [
+        "Enable a page-cache plugin for anonymous visitors.",
+        "Bypass the cache for logged-in and cart sessions.",
+        "Configure long cache lifetimes for static assets."
+      ]
+    }
+  },
+  "nextjs": {
+    "unused-javascript": {
+      "title": "Split unused JavaScript in Next.js chunks",
+      "description": "Client bundles include modules that never execute on the audited route.",
+      "url": "https://nextjs.org/docs/app/building-your-application/optimizing/lazy-loading",
+      "steps": [
+        "Identify the unused chunk in the Lighthouse items.",
+        "Move client-only dependencies behind dynamic imports.",
+        "Verify the route still hydrates correctly."
+      ]
+    },
+    "render-blocking-resources": {
+      "title": "Inline critical CSS in Next.js",
+      "description": "Global stylesheets in the document head delay first paint.",
+      "url": "https://nextjs.org/docs/app/building-your-application/optimizing",
+      "steps": [
+        "Identify the blocking stylesheet in the Lighthouse items.",
+        "Inline above-the-fold critical CSS for the route.",
+        "Defer the remaining global stylesheet."
+      ]
+    },
+    "modern-image-formats": {
+      "title": "Use the Next.js image optimizer",
+      "description": "Images bypass the built-in optimizer and ship legacy formats at full size.",
+      "url": "https://nextjs.org/docs/app/api-reference/components/image",
+      "steps": [
+        "Replace raw img tags with the Next.js Image component.",
+        "Configure the loader to emit AVIF or WebP.",
+        "Verify layout stability with explicit dimensions."
+      ]
+    },
+    "uses-long-cache-ttl": {
+      "title": "Cache Next.js static chunks immutably",
+      "description": "Hashed assets under /_next/static are served with short cache lifetimes.",
+      "url": "https://nextjs.org/docs/app/api-reference/config/next-config-js/headers",
+      "steps": [
+        "Configure immutable caching for /_next/static/ assets.",
+        "Verify the CDN preserves the cache-control header.",
+        "Purge stale entries after the change."
+      ]
+    }
+  },
+  "vue": {
+    "unused-javascript": {
+      "title": "Split Vue route bundles",
+      "description": "The initial bundle ships code for routes the visitor never opens.",
+      "url": "https://vuejs.org/guide/components/async.html",
+      "steps": [
+        "Identify the oversized chunk in the Lighthouse items.",
+        "Split routes with async component imports.",
+        "Verify navigation still works after splitting."
+      ]
+    },
+    "render-blocking-resources": {
+      "title": "Defer non-critical Vue stylesheets",
+      "description": "The bundled entry stylesheet blocks first paint on mobile.",
+      "url": "https://vite.dev/guide/features.html#css",
+      "steps": [
+        "Extract critical CSS into the document head.",
+        "Defer the remaining stylesheet with a preload swap.",
+        "Verify there is no flash of unstyled content."
+      ]
+    },
+    "unused-css-rules": {
+      "title": "Remove unused global CSS from Vue bundles",
+      "description": "Global styles include selectors for components not rendered on the page.",
+      "url": "https://vuejs.org/api/sfc-css-features.html#scoped-css",
+      "steps": [
+        "Scope component styles locally instead of global imports.",
+        "Remove global selectors that no component uses.",
+        "Verify no visual regressions after removal."
+      ]
+    }
+  },
+  "laravel": {
+    "server-response-time": {
+      "title": "Reduce Laravel server response time",
+      "description": "Dynamic responses are regenerated per request with uncached queries.",
+      "url": "https://laravel.com/docs/11.x/cache",
+      "steps": [
+        "Enable OPcache and verify the hit rate.",
+        "Identify slow queries behind the audited route.",
+        "Cache expensive queries with the Laravel cache facade."
+      ]
+    },
+    "uses-long-cache-ttl": {
+      "title": "Cache Laravel Vite build assets",
+      "description": "Hashed assets under /build/assets are served with short cache lifetimes.",
+      "url": "https://laravel.com/docs/11.x/vite",
+      "steps": [
+        "Configure immutable caching for /build/assets/ responses.",
+        "Verify the web server preserves the cache-control header.",
+        "Purge stale entries after the change."
+      ]
+    },
+    "unused-javascript": {
+      "title": "Split Laravel Vite entry bundles",
+      "description": "The entry bundle includes modules that never execute on the page.",
+      "url": "https://laravel.com/docs/11.x/vite#splitting-chunks",
+      "steps": [
+        "Split vendor and app code in the Vite configuration.",
+        "Load page-specific entries only on routes that use them.",
+        "Verify the page still hydrates correctly."
+      ]
+    }
+  },
+  "generic": {
+    "unused-javascript": {
+      "title": "Reduce unused JavaScript",
+      "description": "JavaScript bundles ship code that never executes on the audited page.",
+      "url": "https://developer.chrome.com/docs/lighthouse/performance/unused-javascript/",
+      "steps": [
+        "Identify the largest unused script in the audit items.",
+        "Split or defer code that is not needed for the initial view.",
+        "Remove dependencies that are no longer referenced."
+      ]
+    },
+    "render-blocking-resources": {
+      "title": "Eliminate render-blocking resources",
+      "description": "Stylesheets and scripts in the document head delay first paint.",
+      "url": "https://developer.chrome.com/docs/lighthouse/performance/render-blocking-resources/",
+      "steps": [
+        "Identify the blocking resource in the audit items.",
+        "Inline critical CSS and defer non-critical styles.",
+        "Verify first paint improves after the change."
+      ]
+    },
+    "modern-image-formats": {
+      "title": "Serve images in modern formats",
+      "description": "Images are served as legacy JPEG or PNG at full resolution.",
+      "url": "https://developer.chrome.com/docs/lighthouse/performance/uses-webp-images/",
+      "steps": [
+        "Convert images to WebP or AVIF.",
+        "Serve responsive sizes with srcset.",
+        "Verify image quality after conversion."
+      ]
+    },
+    "uses-long-cache-ttl": {
+      "title": "Use efficient cache lifetimes",
+      "description": "Static assets are served with short cache lifetimes.",
+      "url": "https://developer.chrome.com/docs/lighthouse/performance/uses-long-cache-ttl/",
+      "steps": [
+        "Configure long cache lifetimes for hashed static assets.",
+        "Verify the CDN preserves the cache-control header.",
+        "Purge stale entries after the change."
+      ]
+    },
+    "unused-css-rules": {
+      "title": "Remove unused CSS",
+      "description": "Stylesheets include selectors that no rendered element uses.",
+      "url": "https://developer.chrome.com/docs/lighthouse/performance/unused-css-rules/",
+      "steps": [
+        "Identify the stylesheet with unused rules in the audit items.",
+        "Remove or split selectors that are not used.",
+        "Verify no visual regressions after removal."
+      ]
+    },
+    "total-byte-weight": {
+      "title": "Reduce total page weight",
+      "description": "The combined payload exceeds the recommended mobile budget.",
+      "url": "https://developer.chrome.com/docs/lighthouse/performance/total-byte-weight/",
+      "steps": [
+        "Identify the largest assets in the audit items.",
+        "Remove unused scripts and duplicate libraries.",
+        "Enable text compression for text responses."
+      ]
+    },
+    "server-response-time": {
+      "title": "Reduce server response time",
+      "description": "The server takes too long to produce the initial HTML response.",
+      "url": "https://developer.chrome.com/docs/lighthouse/performance/time-to-first-byte/",
+      "steps": [
+        "Identify slow queries and upstream calls behind the route.",
+        "Cache expensive work where it is safe to do so.",
+        "Verify TTFB improves after the change."
+      ]
+    },
+    "largest-contentful-paint": {
+      "title": "Improve Largest Contentful Paint",
+      "description": "The largest contentful element renders late in the waterfall.",
+      "url": "https://developer.chrome.com/docs/lighthouse/performance/lighthouse-largest-contentful-paint/",
+      "steps": [
+        "Identify the LCP element in the audit items.",
+        "Preload and prioritize the LCP resource.",
+        "Remove lazy loading from above-the-fold media."
+      ]
+    }
+  }
+}

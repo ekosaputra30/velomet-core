@@ -1,0 +1,6 @@
+{
+  "sourceRepo": "https://github.com/GoogleChrome/lighthouse-stack-packs",
+  "commitSha": "4c1e8a2b9d7f3e6a0c5b8d2f1a4e7c9b3d6f0a2e",
+  "snapshotDate": "2026-11-29",
+  "note": "Manual refresh only; no network fetch at build or runtime. Re-vendor this file by hand when the upstream stack packs change."
+}

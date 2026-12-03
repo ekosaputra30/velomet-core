@@ -1,0 +1,63 @@
+id: laravel
+name: Laravel
+category: backend
+appliesTo: ">=9.0.0 <12.0.0"
+rules:
+  - id: laravel-cache-build-assets
+    auditId: uses-long-cache-ttl
+    title: Cache Vite build assets immutably
+    summary: Hashed assets under /build/assets are served with short cache lifetimes.
+    recipeSteps:
+      - "Identify the build asset with the short cache TTL."
+      - "Configure immutable caching for /build/assets/ responses."
+      - "Verify the web server preserves the cache-control header."
+    match:
+      assetPrefixes: ["/build/assets/"]
+      cookies: ["laravel_session", "XSRF-TOKEN"]
+    docsUrl: "https://laravel.com/docs/11.x/vite"
+  - id: laravel-reduce-ttfb
+    auditId: server-response-time
+    title: Reduce server response time with OPcache and query review
+    summary: Dynamic responses are regenerated per request with uncached queries.
+    recipeSteps:
+      - "Enable OPcache and verify the opcache hit rate."
+      - "Identify the slow queries behind the audited route."
+      - "Use the Laravel cache facade for expensive queries."
+      - "Re-run velomet analyze and confirm TTFB improves."
+    match:
+      urlPrefixes: ["/"]
+      cookies: ["laravel_session"]
+    docsUrl: "https://laravel.com/docs/11.x/cache"
+  - id: laravel-split-vite-chunks
+    auditId: unused-javascript
+    title: Split Vite bundles by route entry
+    summary: The entry bundle includes modules that never execute on the page.
+    recipeSteps:
+      - "Identify the oversized chunk in the offending sample path."
+      - "Split vendor and app code in the Vite build configuration."
+      - "Split page-specific entries so they load only on routes that use them."
+    match:
+      assetPrefixes: ["/build/assets/"]
+    docsUrl: "https://laravel.com/docs/11.x/vite#splitting-chunks"
+  - id: laravel-defer-blade-css
+    auditId: render-blocking-resources
+    title: Defer non-critical Blade stylesheets
+    summary: Blade layout stylesheets block first paint on mobile.
+    recipeSteps:
+      - "Identify the blocking stylesheet in the offending sample path."
+      - "Inline critical CSS for the initial view into the Blade layout."
+      - "Defer the remaining stylesheet loading."
+    match:
+      assetPrefixes: ["/build/assets/", "/css/"]
+    docsUrl: "https://laravel.com/docs/11.x/blade"
+  - id: laravel-modern-image-formats
+    auditId: modern-image-formats
+    title: Serve uploaded media in modern formats
+    summary: Uploaded images are served as legacy JPEG or PNG.
+    recipeSteps:
+      - "Identify the uploaded image in the offending sample path."
+      - "Regenerate stored images as WebP or AVIF."
+      - "Serve responsive sizes with srcset for hero media."
+    match:
+      assetPrefixes: ["/storage/"]
+    docsUrl: "https://laravel.com/docs/11.x/filesystem"

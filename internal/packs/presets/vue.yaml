@@ -1,0 +1,61 @@
+id: vue
+name: Vue.js
+category: frontend
+appliesTo: ">=3.0.0 <4.0.0"
+rules:
+  - id: vue-split-async-chunks
+    auditId: unused-javascript
+    title: Split route bundles with async components
+    summary: The initial bundle ships code for routes the visitor never opens.
+    recipeSteps:
+      - "Identify the oversized chunk in the offending sample path."
+      - "Split routes with defineAsyncComponent or lazy route imports."
+      - "Move below-the-fold widgets behind an async boundary."
+      - "Re-run velomet analyze and confirm unused JavaScript decreases."
+    match:
+      assetPrefixes: ["/assets/", "/js/"]
+    docsUrl: "https://vuejs.org/guide/components/async.html"
+  - id: vue-defer-entry-css
+    auditId: render-blocking-resources
+    title: Defer non-critical SPA stylesheets
+    summary: The bundled entry stylesheet blocks first paint on mobile.
+    recipeSteps:
+      - "Identify the blocking stylesheet in the offending sample path."
+      - "Inline critical CSS for the initial view into the document head."
+      - "Defer the remaining stylesheet with a preload and onload swap."
+    match:
+      assetPrefixes: ["/assets/"]
+    docsUrl: "https://vite.dev/guide/features.html#css"
+  - id: vue-drop-unused-css
+    auditId: unused-css-rules
+    title: Remove unused CSS from global style bundles
+    summary: Global styles include selectors for components not rendered on the page.
+    recipeSteps:
+      - "Identify the stylesheet with unused rules in the audit items."
+      - "Switch component styles to scoped CSS instead of global imports."
+      - "Verify no visual regressions before removing global selectors."
+    match:
+      assetPrefixes: ["/assets/"]
+    docsUrl: "https://vuejs.org/api/sfc-css-features.html#scoped-css"
+  - id: vue-serve-modern-images
+    auditId: modern-image-formats
+    title: Serve modern image formats from static assets
+    summary: Static images are served in legacy formats at full resolution.
+    recipeSteps:
+      - "Identify the image asset in the offending sample path."
+      - "Regenerate assets as WebP or AVIF during the build."
+      - "Serve responsive sizes with srcset for the hero image."
+    match:
+      assetPrefixes: ["/assets/", "/img/"]
+    docsUrl: "https://vite.dev/guide/assets.html"
+  - id: vue-cache-hashed-assets
+    auditId: uses-long-cache-ttl
+    title: Cache content-hashed assets immutably
+    summary: Hashed build assets are served with short cache lifetimes.
+    recipeSteps:
+      - "Identify the hashed asset with the short cache TTL."
+      - "Configure immutable caching for /assets/ responses."
+      - "Verify the CDN preserves the cache-control header."
+    match:
+      assetPrefixes: ["/assets/"]
+    docsUrl: "https://vite.dev/guide/build.html#chunking-strategy"

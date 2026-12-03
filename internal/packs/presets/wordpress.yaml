@@ -1,0 +1,75 @@
+id: wordpress
+name: WordPress
+category: cms
+appliesTo: ">=5.0.0 <7.0.0"
+rules:
+  - id: wp-defer-render-blocking-css
+    auditId: render-blocking-resources
+    title: Eliminate render-blocking CSS in theme assets
+    summary: Theme stylesheets block first paint on mobile.
+    recipeSteps:
+      - "Identify the blocking stylesheet in the offending sample path."
+      - "Defer non-critical styles with wp_enqueue_style and a media attribute."
+      - "Re-run velomet analyze and confirm the audit score improves."
+    match:
+      urlPrefixes: ["/wp-content/themes/", "/wp-content/plugins/"]
+      assetPrefixes: ["/wp-content/themes/", "/wp-content/plugins/"]
+    docsUrl: "https://developer.wordpress.org/reference/functions/wp_enqueue_style/"
+  - id: wp-defer-plugin-javascript
+    auditId: unused-javascript
+    title: Reduce unused JavaScript from bundled plugins
+    summary: Plugin bundles ship code that never executes on the audited page.
+    recipeSteps:
+      - "Identify the plugin asset named in the audit items."
+      - "Configure the plugin to load its scripts only on pages that need them."
+      - "Defer non-critical plugin scripts with wp_enqueue_script and a footer strategy."
+    match:
+      assetPrefixes: ["/wp-content/plugins/"]
+    docsUrl: "https://developer.wordpress.org/reference/functions/wp_enqueue_script/"
+  - id: wp-modern-image-formats
+    auditId: modern-image-formats
+    title: Serve modern image formats for uploads
+    summary: Uploaded media is served as legacy JPEG or PNG.
+    recipeSteps:
+      - "Identify the uploads referenced in the offending sample path."
+      - "Regenerate the media library thumbnails as WebP or AVIF."
+      - "Serve WebP with a fallback through the theme or an image CDN."
+    match:
+      assetPrefixes: ["/wp-content/uploads/"]
+    docsUrl: "https://developer.wordpress.org/reference/functions/wp_get_attachment_image/"
+  - id: wp-page-cache-plugin
+    auditId: uses-long-cache-ttl
+    title: Add a page-cache plugin for anonymous traffic
+    summary: Static responses are regenerated on every request instead of cached.
+    edgeConflictSuppress: true
+    recipeSteps:
+      - "Verify the origin has no existing page cache before adding a plugin."
+      - "Enable a page-cache plugin for anonymous visitors."
+      - "Configure the plugin to bypass cache for logged-in and cart sessions."
+      - "Re-run velomet analyze and confirm TTFB and cache TTL improve."
+    match:
+      urlPrefixes: ["/"]
+      cookies: ["wordpress_logged_in", "woocommerce_cart_hash"]
+    docsUrl: "https://developer.wordpress.org/advanced-administration/performance/cache/"
+  - id: wp-split-plugin-css
+    auditId: unused-css-rules
+    title: Remove unused plugin CSS from global stylesheets
+    summary: Plugin stylesheets are enqueued site-wide but used on few pages.
+    recipeSteps:
+      - "Identify the plugin stylesheet in the offending sample path."
+      - "Switch the stylesheet to conditional enqueue per page template."
+      - "Verify visual regressions before removing the global enqueue."
+    match:
+      assetPrefixes: ["/wp-content/plugins/"]
+    docsUrl: "https://developer.wordpress.org/reference/functions/wp_enqueue_style/"
+  - id: wp-reduce-total-bytes
+    auditId: total-byte-weight
+    title: Reduce total page weight from theme and plugin assets
+    summary: Combined theme and plugin payload exceeds the mobile budget.
+    recipeSteps:
+      - "Identify the largest assets in the total-byte-weight items."
+      - "Remove unused theme scripts and duplicate jQuery copies."
+      - "Enable text compression for HTML, CSS and JavaScript responses."
+    match:
+      urlPrefixes: ["/"]
+    docsUrl: "https://developer.wordpress.org/advanced-administration/performance/optimization/"
