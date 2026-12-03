@@ -5,8 +5,8 @@
 **Parallel Wave:** Wave 2C (paralel dengan 2A dan 2B — hanya bergantung pada `contract/report.go`)
 **Author:** Anke van der Meer & Lead Orchestrator
 **Authoring CLI:** `claude`
-**Status:** 🟡 Ready
-**Completed Date:** –
+**Status:** ✅ Done (`a492303`)
+**Completed Date:** 2026-12-03 (UTC+8)
 **Created:** 2026-11-29 09:34 (UTC+8)
 **Duration:** –
 
@@ -17,9 +17,9 @@
 Menyajikan `EngineReport` dalam tiga format tanpa mengubah isi. Fase ini bisa paralel dengan Phase 02/03 karena hanya mengonsumsi tipe beku dari Phase 01 dan fixture statis.
 
 - **In-Scope**:
-  - [ ] `json.go`: satu baris JSON, valid terhadap schema, nol noise.
-  - [ ] `pretty.go`: tabel terminal ASCII, tanpa box-drawing, byte-identik saat NO_COLOR.
-  - [ ] `markdown.go`: laporan md dengan recipe penuh (langkah lengkap, bukan dipotong).
+  - [x] `json.go`: satu baris JSON, valid terhadap schema, nol noise.
+  - [x] `pretty.go`: tabel terminal ASCII, tanpa box-drawing, byte-identik saat NO_COLOR.
+  - [x] `markdown.go`: laporan md dengan recipe penuh (langkah lengkap, bukan dipotong).
 - **Out-of-Scope**:
   - Penentuan isi report (Phase 06).
   - Warna ANSI/SGR: MVP **tidak mengimplementasikan warna** (keputusan: menghindari divergensi byte; grade/priority dibawa teks). Ini menyederhanakan invariant NO_COLOR menjadi no-op yang tetap diuji.
@@ -153,12 +153,12 @@ Kontrak beku: `Write` deterministik; `Format` tak dikenal → error sebelum menu
 
 ## ✅ 6. Definition of Done (DoD) Checklist
 
-- [ ] Golden test ditulis lebih dulu dan terbukti GAGAL.
-- [ ] `go test -race -count=1 ./internal/formatter/...` 100% pass, 0 skip.
-- [ ] `go test -count=50 ./internal/formatter/...` byte-identical untuk ketiga format.
-- [ ] `TestASCIIOnly` membuktikan tidak ada byte ≥ 0x80 pada pretty.
-- [ ] `TestJSONValidatesAgainstSchema` hijau.
-- [ ] `TestNoColorByteIdentity` hijau di `NO_COLOR`, `TERM=dumb`, `CLICOLOR=0`, dan non-TTY.
-- [ ] Golden files di-commit pada `internal/formatter/testdata/`.
-- [ ] `gofmt -l`, `go vet`, `golangci-lint` bersih.
-- [ ] Atomic commit: `feat(format): add json, pretty and markdown report writers [phase-05]`.
+- [x] Golden test ditulis lebih dulu dan terbukti GAGAL.
+- [x] `go test -race -count=1 ./internal/formatter/...` 100% pass, 0 skip.
+- [x] `go test -count=50 ./internal/formatter/...` byte-identical untuk ketiga format.
+- [x] `TestASCIIOnly` membuktikan tidak ada byte ≥ 0x80 pada pretty.
+- [x] `TestJSONValidatesAgainstSchema` hijau.
+- [x] `TestNoColorByteIdentity` hijau di `NO_COLOR`, `TERM=dumb`, `CLICOLOR=0`, dan non-TTY.
+- [x] Golden files di-commit pada `internal/formatter/testdata/`.
+- [x] `gofmt -l`, `go vet`, `golangci-lint` bersih.
+- [x] Atomic commit: `feat(format): add json, pretty and markdown report writers [phase-05]`.

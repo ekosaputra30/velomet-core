@@ -16,7 +16,7 @@
 **Duration:** –
 **Last Updated:** 2026-12-01 (Phase 01c inserted by revision D15; critic verdict REJECT on the original pull-forward proposal superseded by a minimal-diff scope)
 **Verification Verdict:** ✅ PASS — Hard Gate 1B final re-audit by independent auditor Bram scored 97% (**VERDICT: PASS**); blockers G1–G4 and remediations G5–G8 all closed. Hard Gate 2 **APPROVED** 2026-11-29 by CEO (Anke's principal). Autoritas isi: 5 laporan spesialis (analyst, architect-ABORTED, security, test-engineer, ui-designer) + 4 keputusan scope terkunci dari user + HG1B audit artifact [`docs/audit/hg1b-bram-audit.md`](../../docs/audit/hg1b-bram-audit.md).
-**Next Milestone:** Phase 05 (Wave 2C) — final Wave 2 track; Phase 02 `32dbb95` and Phase 03 `91d7915` are committed and green. Wave 3 (04a → 04b) unblocks once 2C lands.
+**Next Milestone:** Wave 3 dispatch (Phase 04a → 04b). Wave 2 complete: Phase 02 `32dbb95`, Phase 03 `91d7915`, Phase 05 `a492303` all committed and green. Phase 06a remains blocked on 04b + 05.
 **Primary Keywords:** `velomet`, `psi-api-v5`, `engine-report`, `framework-detection`, `ssrf-guard`, `recommendation-engine`, `stack-packs`, `byok`
 
 ---
@@ -239,7 +239,7 @@ graph TD
 | **Phase 01c** | Repo Tooling Gate | `phase-01c-repo-tooling-gate.md` | `.github/workflows/ci.yml`, `.golangci.yml`, `justfile`, `.editorconfig` | **Wave 1c (after 01b)** | ✅ Done (`7fa3cc8`) — HG3 Wave 1c PASS(100%) |
 | **Phase 02** | PSI Client, NetGuard & Prober | `phase-02-psi-client-and-prober.md` | `internal/netguard/*`, `internal/psi/*`, `internal/prober/*` | **Wave 2A** | ✅ Done (`32dbb95`) |
 | **Phase 03** | Stack Detector & Normalizer | `phase-03-detector-and-normalizer.md` | `internal/detector/*` (incl. `cases/*.json`), `internal/normalizer/*` | **Wave 2B** | ✅ Done (`91d7915`) |
-| **Phase 05** | Output Formatters | `phase-05-formatters.md` | `internal/formatter/*` (incl. `testdata/*`) | **Wave 2C** | 🔲 Ready — Wave 2 unlocked by HG3 1c PASS |
+| **Phase 05** | Output Formatters | `phase-05-formatters.md` | `internal/formatter/*` (incl. `testdata/*`) | **Wave 2C** | ✅ Done (`a492303`) |
 | **Phase 04a** | Packs, Presets & Stack-Pack Snapshot | `phase-04a-packs-and-presets.md` | `internal/packs/*` (`embed.go`, `embed_test.go`, `presets/*.yaml`, `stack-packs.json`, `stack-packs.meta.json`) | **Wave 3a** | 🔲 Blocked by P02+P03 |
 | **Phase 04b** | Rule Engine & Anti-Hallucination Filter | `phase-04b-rules-engine-and-filter.md` | `internal/rules/*` (`engine.go`, `engine_test.go`, `filter.go`, `filter_test.go`) | **Wave 3b (after 04a)** | 🔲 Blocked by P04a |
 | ~~Phase 04~~ | ~~Rule Engine, Packs & MVP Presets~~ | `phase-04-rule-engine-and-presets.md` | **SUPERSEDED** oleh 04a+04b (G1/G3, D12) | — | ⛔ Superseded |
