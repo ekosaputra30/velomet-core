@@ -107,25 +107,9 @@ func writeMDStacks(m *mdWriter, r contract.EngineReport) {
 func writeMDScores(m *mdWriter, r contract.EngineReport) {
 	m.heading(2, "Score")
 	m.blank()
-	categories := []struct {
-		name  string
-		score *contract.CategoryScore
-	}{
-		{"performance", &r.Scores.Performance},
-		{"accessibility", r.Scores.Accessibility},
-		{"best-practices", r.Scores.BestPractices},
-		{"seo", r.Scores.SEO},
-	}
-	rows := make([][]string, 0, len(categories))
-	for _, category := range categories {
-		if category.score == nil {
-			continue
-		}
-		value := "n/a"
-		if category.score.Score != nil {
-			value = strconv.Itoa(*category.score.Score)
-		}
-		rows = append(rows, []string{category.name, value, category.score.Grade})
+	rows := make([][]string, 0, 4)
+	for _, row := range categoryRows(r) {
+		rows = append(rows, []string{row.name, row.value, row.grade})
 	}
 	m.table([]string{"Category", "Score", "Grade"}, rows)
 }
@@ -144,23 +128,10 @@ func writeMDVitals(m *mdWriter, r contract.EngineReport) {
 func writeMDFieldData(m *mdWriter, r contract.EngineReport) {
 	m.heading(2, "Field Data")
 	m.blank()
-	field := r.Metrics.Field
 	rows := make([][]string, 0, 5)
-	appendField := func(label string, metric *contract.FieldMetric, unitless bool) {
-		if metric == nil {
-			return
-		}
-		value := formatMillis(metric.P75)
-		if unitless {
-			value = formatCLS(metric.P75)
-		}
-		rows = append(rows, []string{label, value, metric.Category})
+	for _, row := range fieldRows(r) {
+		rows = append(rows, []string{row.label, row.value, row.category})
 	}
-	appendField("LCP", field.LCP, false)
-	appendField("INP", field.INP, false)
-	appendField("CLS", field.CLS, true)
-	appendField("FCP", field.FCP, false)
-	appendField("TTFB", field.TTFB, false)
 	m.table([]string{"Metric", "P75", "Category"}, rows)
 }
 

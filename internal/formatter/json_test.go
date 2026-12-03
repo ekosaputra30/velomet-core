@@ -299,6 +299,27 @@ func TestJSONDeterministic(t *testing.T) {
 	}
 }
 
+func TestWriteUnknownFormatWritesNothing(t *testing.T) {
+	var buf bytes.Buffer
+	err := Write(&buf, Format("xml"), wordpressReport())
+	if err == nil {
+		t.Fatal("expected error for unknown format")
+	}
+	if buf.Len() != 0 {
+		t.Fatalf("expected zero bytes written on unknown format, got %d", buf.Len())
+	}
+}
+
+func TestWriteDispatches(t *testing.T) {
+	var buf bytes.Buffer
+	if err := Write(&buf, FormatJSON, wordpressReport()); err != nil {
+		t.Fatalf("Write json: %v", err)
+	}
+	if !bytes.Equal(buf.Bytes(), goldenJSON) {
+		t.Fatal("Write(FormatJSON) differs from WriteJSON")
+	}
+}
+
 func TestJSONNilPointersDoNotPanic(t *testing.T) {
 	report := contract.NewEmptyReport()
 	report.Scores.Accessibility = nil

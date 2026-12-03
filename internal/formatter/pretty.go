@@ -90,23 +90,6 @@ func writeHeader(p *prettyWriter, r contract.EngineReport) {
 	p.line("psi " + r.Meta.PSIVersion + "   lighthouse " + r.Meta.LighthouseVersion + "   schema " + r.SchemaVersion)
 }
 
-func presetLabel(r contract.EngineReport) string {
-	presetID := ""
-	for _, stack := range r.DetectedStacks {
-		if stack.Source == "manual_override" {
-			presetID = stack.ID
-			break
-		}
-	}
-	if r.Meta.PresetMode != "manual" {
-		return "preset auto"
-	}
-	if presetID == "" {
-		presetID = "auto"
-	}
-	return "preset " + presetID + " (manual)"
-}
-
 func writeStacks(p *prettyWriter, r contract.EngineReport) {
 	p.line("DETECTED STACKS")
 	rows := [][]string{{"stack", "category", "confidence", "source", "evidence"}}
@@ -119,24 +102,8 @@ func writeStacks(p *prettyWriter, r contract.EngineReport) {
 
 func writeScores(p *prettyWriter, r contract.EngineReport) {
 	p.line("SCORE")
-	categories := []struct {
-		name  string
-		score *contract.CategoryScore
-	}{
-		{"performance", &r.Scores.Performance},
-		{"accessibility", r.Scores.Accessibility},
-		{"best-practices", r.Scores.BestPractices},
-		{"seo", r.Scores.SEO},
-	}
-	for _, category := range categories {
-		if category.score == nil {
-			continue
-		}
-		value := "n/a"
-		if category.score.Score != nil {
-			value = strconv.Itoa(*category.score.Score)
-		}
-		p.line("  " + pad(category.name, scoreNameWide) + columnGap + pad(value, 4) + "   " + category.score.Grade)
+	for _, row := range categoryRows(r) {
+		p.line("  " + pad(row.name, scoreNameWide) + columnGap + pad(row.value, 4) + "   " + row.grade)
 	}
 }
 
@@ -194,23 +161,10 @@ func writeFieldData(p *prettyWriter, r contract.EngineReport) {
 		scope = "origin"
 	}
 	p.line("FIELD DATA  (p75, " + scope + ")")
-	field := r.Metrics.Field
 	table := [][]string{{"metric", "value", "category"}}
-	appendField := func(label string, metric *contract.FieldMetric, unitless bool) {
-		if metric == nil {
-			return
-		}
-		value := formatMillis(metric.P75)
-		if unitless {
-			value = formatCLS(metric.P75)
-		}
-		table = append(table, []string{label, value, metric.Category})
+	for _, row := range fieldRows(r) {
+		table = append(table, []string{row.label, row.value, row.category})
 	}
-	appendField("LCP", field.LCP, false)
-	appendField("INP", field.INP, false)
-	appendField("CLS", field.CLS, true)
-	appendField("FCP", field.FCP, false)
-	appendField("TTFB", field.TTFB, false)
 	writeTable(p, table)
 }
 
@@ -246,15 +200,6 @@ func sampleLine(rec contract.Recommendation) string {
 		parts = append(parts, formatBytes(*item.TotalBytes))
 	}
 	return strings.Join(parts, "   ")
-}
-
-func resultLine(r contract.EngineReport) string {
-	for _, reportErr := range r.Errors {
-		if contract.ExitCodeForError(reportErr.Code) != contract.ExitOK {
-			return "RESULT  audit failed, report contains " + strconv.Itoa(len(r.Errors)) + " error(s) (exit 2)"
-		}
-	}
-	return "RESULT  audit completed, score gate not set (exit 0)"
 }
 
 func writeTable(p *prettyWriter, rows [][]string) {
@@ -339,67 +284,6 @@ func pluralSteps(n int) string {
 		return "step"
 	}
 	return "steps"
-}
-
-func formatDuration(ms int64) string {
-	if ms < 1000 {
-		return strconv.FormatInt(ms, 10) + "ms"
-	}
-	return fmt.Sprintf("%.1fs", float64(ms)/1000)
-}
-
-func formatMillis(v float64) string {
-	if v >= 1000 {
-		return fmt.Sprintf("%.1f s", v/1000)
-	}
-	return fmt.Sprintf("%.0f ms", v)
-}
-
-func formatCLS(v float64) string { return fmt.Sprintf("%.2f", v) }
-
-func formatBytes(b int64) string {
-	switch {
-	case b >= 1<<20:
-		return fmt.Sprintf("%.1f MB", float64(b)/(1<<20))
-	case b >= 1<<10:
-		return fmt.Sprintf("%.1f KB", float64(b)/(1<<10))
-	default:
-		return strconv.FormatInt(b, 10) + " B"
-	}
-}
-
-func formatInt(v float64) string {
-	digits := strconv.FormatInt(int64(v), 10)
-	negative := strings.HasPrefix(digits, "-")
-	if negative {
-		digits = digits[1:]
-	}
-	var out strings.Builder
-	for i, d := range digits {
-		if i > 0 && (len(digits)-i)%3 == 0 {
-			out.WriteByte(',')
-		}
-		out.WriteRune(d)
-	}
-	if negative {
-		return "-" + out.String()
-	}
-	return out.String()
-}
-
-func formatFloatTrim(v float64) string { return strconv.FormatFloat(v, 'f', -1, 64) }
-
-func sanitizeASCII(s string) string {
-	var out strings.Builder
-	out.Grow(len(s))
-	for _, r := range s {
-		if r < 0x80 {
-			out.WriteRune(r)
-		} else {
-			out.WriteByte('?')
-		}
-	}
-	return out.String()
 }
 
 func rate(v, good, needsWork float64) string {
