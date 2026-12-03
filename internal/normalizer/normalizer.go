@@ -31,9 +31,13 @@ func Normalize(in Input) (Output, error) {
 	}
 	warnings := []string{}
 	audits := in.PSI.LighthouseResult.Audits
+	metrics := normalizeMetrics(in.PSI)
+	if !metrics.Field.Available {
+		warnings = append(warnings, "field data unavailable for this origin. Field metrics omitted.")
+	}
 	return Output{
 		Scores:      normalizeScores(in.PSI.LighthouseResult.Categories),
-		Metrics:     normalizeMetrics(in.PSI),
+		Metrics:     metrics,
 		PageSummary: normalizePageSummary(audits, &warnings),
 		Audits:      normalizeAudits(audits),
 		Warnings:    warnings,

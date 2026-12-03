@@ -1,6 +1,7 @@
 package normalizer
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/ekosaputra30/velomet-core/internal/contract"
@@ -297,8 +298,14 @@ func TestPageSummaryFromAudits(t *testing.T) {
 	if out.PageSummary.RequestCount != 3 {
 		t.Errorf("requestCount = %d, want 3 (no redirect addition)", out.PageSummary.RequestCount)
 	}
-	if len(out.Warnings) != 0 {
-		t.Errorf("unexpected warnings: %v", out.Warnings)
+	summaryWarnings := 0
+	for _, warning := range out.Warnings {
+		if strings.HasPrefix(warning, "normalizer:") {
+			summaryWarnings++
+		}
+	}
+	if summaryWarnings != 0 {
+		t.Errorf("unexpected pageSummary warnings: %v", out.Warnings)
 	}
 	if out.PageSummary.HTTPStatus != 0 || out.PageSummary.Server != nil || out.PageSummary.CDN != nil {
 		t.Errorf("httpStatus/server/cdn must stay zero (Phase 06 owns them): %+v", out.PageSummary)
@@ -313,9 +320,62 @@ func TestPageSummaryMissingAuditsWarns(t *testing.T) {
 	if out.PageSummary.TotalBytes != 0 || out.PageSummary.RequestCount != 0 {
 		t.Errorf("missing audits must default to 0, got %+v", out.PageSummary)
 	}
-	if len(out.Warnings) != 2 {
-		t.Fatalf("expected exactly 2 warnings (one per missing audit), got %d: %v", len(out.Warnings), out.Warnings)
+	summaryWarnings := 0
+	for _, warning := range out.Warnings {
+		if strings.HasPrefix(warning, "normalizer:") {
+			summaryWarnings++
+		}
 	}
+	if summaryWarnings != 2 {
+		t.Fatalf("expected exactly 2 warnings (one per missing audit), got %d: %v", summaryWarnings, out.Warnings)
+	}
+}
+
+func TestFieldDataUnavailableWarning(t *testing.T) {
+	out, err := Normalize(Input{PSI: &contract.RawPSIResponse{
+		LoadingExperience:       &contract.RawLoadingExperience{},
+		OriginLoadingExperience: &contract.RawLoadingExperience{},
+	}})
+	if err != nil {
+		t.Fatalf("Normalize: %v", err)
+	}
+	if out.Metrics.Field.Available {
+		t.Fatal("field.available must be false without metrics")
+	}
+	const want = "field data unavailable for this origin. Field metrics omitted."
+	if !contains(out.Warnings, want) {
+		t.Fatalf("warnings = %v, want %q", out.Warnings, want)
+	}
+}
+
+func TestNoFieldWarningWhenAvailable(t *testing.T) {
+	out, err := Normalize(Input{PSI: &contract.RawPSIResponse{
+		LoadingExperience: &contract.RawLoadingExperience{
+			OverallCategory: "FAST",
+			Metrics: map[string]contract.RawMetric{
+				"LARGEST_CONTENTFUL_PAINT_MS": {Percentile: 1800, Category: "FAST"},
+			},
+		},
+	}})
+	if err != nil {
+		t.Fatalf("Normalize: %v", err)
+	}
+	if !out.Metrics.Field.Available {
+		t.Fatal("field.available must be true with loadingExperience metrics")
+	}
+	const unwanted = "field data unavailable for this origin. Field metrics omitted."
+	if contains(out.Warnings, unwanted) {
+		t.Fatalf("warnings = %v, must not contain %q", out.Warnings, unwanted)
+	}
+}
+
+func contains(values []string, want string) bool {
+	for _, value := range values {
+		if value == want {
+			return true
+		}
+	}
+	return false
 }
 
 func TestMetricSavingsFromOverallSavings(t *testing.T) {

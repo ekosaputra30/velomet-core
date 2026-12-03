@@ -36,6 +36,9 @@ func run(args []string, stdout, stderr io.Writer, deps Deps) int {
 	if err != nil {
 		return fail(stderr, engine.CodeOf(err), err)
 	}
+	for _, warning := range report.Warnings {
+		fmt.Fprintf(stderr, "velomet: warning: %s\n", warning)
+	}
 	if err := formatter.Write(stdout, formatter.Format(cfg.Format), report); err != nil {
 		return fail(stderr, "", err)
 	}
