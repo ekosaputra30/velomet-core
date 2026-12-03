@@ -6,7 +6,8 @@
 **Authoring CLI:** `claude`
 **Current Version:** `0.0.0`
 **Target Release Version:** `0.1.0` (MINOR — first public MVP release of the PSI-to-framework-recommendation engine)
-**Status:** ✅ COMPLETED
+**Status:** APPROVED — 10/10 phases built; HG3 Wave 4 audit 1 **REJECT** (2 blockers, fixed in `9de113c`/`bf8f38e`/`9f2706b`); audit 2 **REJECT** (1 hygiene blocker). No `v0.1.0` tag.
+**Phase Commits:** 01 `d2a9416` · 01b `9cba8ce` · 01c `7fa3cc8` · 02 `32dbb95` · 03 `91d7915` · 05 `a492303` · 04a `b1181c9` · 04b `c08b903` · 06a `16436f5` · 06b `e2a5a4a`
 **Target Delivery:** Multi-Phase Modular Architecture, 4 execution waves
 **Confidence Score:** 97%
 **Confidence Rationale:** Hard Gate 1B final re-audit by independent auditor Bram: **VERDICT: PASS**; G1–G8 all closed. Historical trail: an earlier 78% from audit `daan-audit-2` REJECT and a still-earlier retracted self-assigned 97% both predate this independently-audited 97% — see §12.

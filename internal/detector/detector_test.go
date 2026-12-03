@@ -289,3 +289,55 @@ func fingerprint(stacks []contract.DetectedStack) string {
 	}
 	return b.String()
 }
+
+// TestExtractVersionEdgeCases covers the nil and fallback branches of the
+// version extractor. These are the paths that silently return nil in production,
+// so pinning them keeps the "never invent a version" rule honest.
+func TestExtractVersionEdgeCases(t *testing.T) {
+	wpMeta := signature{Kind: sigMeta, StackID: "wordpress"}
+	phpHeader := signature{Kind: sigHeader, StackID: "php", Key: "x-powered-by"}
+
+	cases := []struct {
+		name  string
+		sig   signature
+		probe *contract.ProbeData
+		want  *string
+	}{
+		{"nil probe", wpMeta, nil, nil},
+		{"meta without version", wpMeta,
+			&contract.ProbeData{HTMLSnippet: `<meta name="generator" content="WordPress">`}, nil},
+		{"meta with non-numeric suffix", wpMeta,
+			&contract.ProbeData{HTMLSnippet: `<meta name="generator" content="WordPress Beta">`}, nil},
+		{"php header missing", phpHeader,
+			&contract.ProbeData{Headers: map[string]string{}}, nil},
+		{"php header without version", phpHeader,
+			&contract.ProbeData{Headers: map[string]string{"x-powered-by": "PHP"}}, nil},
+		{"unrelated signature", signature{Kind: sigHeader, StackID: "cloudflare", Key: "server"},
+			&contract.ProbeData{HTMLSnippet: "WordPress 6.7"}, nil},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := extractVersion(tc.sig, tc.probe); got != nil {
+				t.Fatalf("extractVersion() = %q, want nil", *got)
+			}
+		})
+	}
+}
+
+// TestAppendUniqueCollapsesDuplicates pins the evidence de-duplication helper,
+// including its empty-string skip and the already-present branch.
+func TestAppendUniqueCollapsesDuplicates(t *testing.T) {
+	got := appendUnique([]string{"a"}, "a", "b", "", "b", "c")
+	want := []string{"a", "b", "c"}
+	if len(got) != len(want) {
+		t.Fatalf("appendUnique() = %v, want %v", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("appendUnique() = %v, want %v", got, want)
+		}
+	}
+	if extra := appendUnique(nil, "x"); len(extra) != 1 || extra[0] != "x" {
+		t.Fatalf("appendUnique(nil, %q) = %v", "x", extra)
+	}
+}
