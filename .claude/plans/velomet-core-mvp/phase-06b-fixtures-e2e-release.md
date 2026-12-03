@@ -126,12 +126,12 @@ Fixture yang dimiliki (D7, eksklusif):
 
 ## ✅ 6. Definition of Done (DoD) Checklist
 
-- [ ] `e2e_test.go` ditulis lebih dulu dan terbukti GAGAL.
-- [ ] Enam skenario E2E index §7 lolos; log dilampirkan ke Kanban Tab 4.
-- [ ] `CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" ./cmd/velomet` sukses, ukuran ≤18 MB.
-- [ ] `web/` terhapus; `git status` bersih setelah commit.
-- [ ] `velomet schema` memancarkan schema identik byte dengan `schemas/engine-report.v1.schema.json`.
-- [ ] Release workflow mem-build 4 platform (linux/darwin × amd64/arm64) + mengunggah schema.
-- [ ] `CHANGELOG.md` entri `0.1.0` dengan timestamp `YYYY-MM-DD HH:MM (UTC+8)`.
-- [ ] Atomic commit: `chore(release): add e2e suite, release workflow and repo hygiene [phase-06b]`.
-- [ ] `index.md` status ✅ COMPLETED + tanggal + duration (fase terakhir Wave 4).
+- [x] `e2e_test.go` ditulis lebih dulu dan terbukti GAGAL.
+- [x] Enam skenario E2E index §7 lolos; log dilampirkan ke Kanban Tab 4.
+- [x] `CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" ./cmd/velomet` sukses, ukuran ≤18 MB. — 6,250,648 bytes.
+- [x] `web/` terhapus; `git status` bersih setelah commit.
+- [x] `velomet schema` memancarkan schema identik byte dengan `schemas/engine-report.v1.schema.json`.
+- [x] Release workflow mem-build 4 platform (linux/darwin × amd64/arm64) + mengunggah schema.
+- [x] `CHANGELOG.md` entri `0.1.0` dengan timestamp `YYYY-MM-DD HH:MM (UTC+8)`.
+- [x] Atomic commit: `chore(release): add e2e suite, release workflow and repo hygiene [phase-06b]` (`e2a5a4a`; gofmt lanjutan `ef8fabc`, kompaksi test `72de0ea`).
+- [x] `index.md` status ✅ COMPLETED + tanggal + duration (fase terakhir Wave 4).

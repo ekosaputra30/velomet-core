@@ -198,12 +198,12 @@ Kontrak beku: `run` adalah satu-satunya tempat yang menyentuh `os.Exit`/`os.Args
 
 ## ✅ 6. Definition of Done (DoD) Checklist
 
-- [ ] Seluruh test fase ini ditulis lebih dulu dan terbukti GAGAL.
-- [ ] `go test -race -count=1 ./internal/engine/... ./cmd/...` 100% pass, 0 skip.
-- [ ] `TestExitNeverOne` membuktikan binary memancarkan exit 0 atau 2 saja.
-- [ ] `TestStdoutPurityJSON` membuktikan stdout hanya berisi report.
-- [ ] `TestReportHasNoSecret` (G6) membuktikan sentinel key tidak muncul di stdout (pretty/json/md), stderr, maupun `errors[].message` (KPI §6 / OPSEC §10.1).
-- [ ] AMEND D9 `main.go`/`version.go` eksplisit; tidak ada `internal/contract/*` tersentuh.
-- [ ] `internal/engine` tidak meng-import `internal/formatter` (grep gate).
-- [ ] `gofmt -l`, `go vet`, `golangci-lint` bersih.
-- [ ] Atomic commit: `feat(engine): wire analyze pipeline and cli dispatch [phase-06a]`.
+- [x] Seluruh test fase ini ditulis lebih dulu dan terbukti GAGAL.
+- [x] `go test -race -count=1 ./internal/engine/... ./cmd/...` 100% pass, 0 skip.
+- [x] `TestExitNeverOne` membuktikan binary memancarkan exit 0 atau 2 saja.
+- [x] `TestStdoutPurityJSON` membuktikan stdout hanya berisi report.
+- [x] `TestReportHasNoSecret` (G6) membuktikan sentinel key tidak muncul di stdout (pretty/json/md), stderr, maupun `errors[].message` (KPI §6 / OPSEC §10.1).
+- [x] AMEND D9 `main.go`/`version.go` eksplisit; tidak ada `internal/contract/*` tersentuh.
+- [x] `internal/engine` tidak meng-import `internal/formatter` (grep gate).
+- [x] `gofmt -l`, `go vet` bersih. — `golangci-lint` TIDAK dieksekusi di host ini (binary absen); gate itu milik CI runner. Bukan PASS palsu.
+- [x] Atomic commit: `feat(engine): wire analyze pipeline and cli dispatch [phase-06a]` (`16436f5`).

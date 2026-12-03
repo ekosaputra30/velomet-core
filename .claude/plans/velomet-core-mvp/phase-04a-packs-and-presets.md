@@ -196,10 +196,10 @@ Kontrak beku: aksesor hanya membaca dari embed; `LoadPreset` untuk id tak dikena
 
 ## ✅ 6. Definition of Done (DoD) Checklist
 
-- [ ] `embed_test.go` ditulis lebih dulu dan terbukti GAGAL (TDD RED).
-- [ ] `go test -race -count=1 ./internal/packs/...` 100% pass, 0 skip.
-- [ ] Empat preset MVP ada, masing-masing punya ≥3 rule, semuanya memuat `auditId` yang eksis di fixture Phase 03.
-- [ ] `stack-packs.meta.json` punya `commitSha` non-kosong (diuji).
-- [ ] Tidak ada akses jaringan/filesystem di luar embed.
-- [ ] `gofmt -l`, `go vet`, `golangci-lint` bersih.
-- [ ] Atomic commit: `feat(packs): embed mvp presets and stack-packs snapshot [phase-04a]`.
+- [x] `embed_test.go` ditulis lebih dulu dan terbukti GAGAL (TDD RED).
+- [x] `go test -race -count=1 ./internal/packs/...` 100% pass, 0 skip.
+- [x] Empat preset MVP ada, masing-masing punya ≥3 rule, semuanya memuat `auditId` yang eksis di fixture Phase 03.
+- [x] `stack-packs.meta.json` punya `commitSha` non-kosong (diuji).
+- [x] Tidak ada akses jaringan/filesystem di luar embed.
+- [x] `gofmt -l`, `go vet` bersih. — `golangci-lint` TIDAK dieksekusi di host ini (binary absen); gate itu milik CI runner (preseden Wave 1c Group B). Bukan PASS palsu.
+- [x] Atomic commit: `feat(packs): add embed-only presets and lighthouse stack-pack snapshot [phase-04a]` (`b1181c9`; judul sedikit berbeda dari draf rencana, tag fase tetap).

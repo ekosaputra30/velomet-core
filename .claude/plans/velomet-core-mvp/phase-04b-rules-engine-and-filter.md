@@ -152,12 +152,12 @@ Kontrak beku: `Evaluate` deterministik; `source` hanya 3 nilai enum; `stackId` t
 
 ## ✅ 6. Definition of Done (DoD) Checklist
 
-- [ ] Test 3-tier dan filter ditulis lebih dulu dan terbukti GAGAL.
-- [ ] `go test -race -count=1 ./internal/rules/...` 100% pass, 0 skip.
-- [ ] `go test -count=50 ./internal/rules/...` deterministik.
-- [ ] 3-tier ordering terbukti (tier1 menang, fallback ke tier2/3).
-- [ ] Filter pihak ketiga terbukti di 50/50 dan 51%.
-- [ ] Edge guard terbukti menekan `wp-page-cache-plugin` pada CF HIT.
-- [ ] `stackId` tidak pernah kosong (diuji pada `detectedStacks` kosong).
-- [ ] `gofmt -l`, `go vet`, `golangci-lint` bersih.
-- [ ] Atomic commit: `feat(rules): add 3-tier rule engine and anti-hallucination filter [phase-04b]`.
+- [x] Test 3-tier dan filter ditulis lebih dulu dan terbukti GAGAL.
+- [x] `go test -race -count=1 ./internal/rules/...` 100% pass, 0 skip.
+- [x] `go test -count=50 ./internal/rules/...` deterministik.
+- [x] 3-tier ordering terbukti (tier1 menang, fallback ke tier2/3).
+- [x] Filter pihak ketiga terbukti di 50/50 dan 51%.
+- [x] Edge guard terbukti menekan `wp-page-cache-plugin` pada CF HIT.
+- [x] `stackId` tidak pernah kosong (diuji pada `detectedStacks` kosong).
+- [x] `gofmt -l`, `go vet` bersih. — `golangci-lint` TIDAK dieksekusi di host ini (binary absen); gate itu milik CI runner. Bukan PASS palsu.
+- [x] Atomic commit: `feat(rules): add 3-tier rule engine and anti-hallucination filter [phase-04b]` (`c08b903`).
