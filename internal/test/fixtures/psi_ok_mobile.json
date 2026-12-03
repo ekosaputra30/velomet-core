@@ -1,0 +1,275 @@
+{
+  "lighthouseResult": {
+    "requestedUrl": "https://example.com/",
+    "finalUrl": "https://example.com/",
+    "lighthouseVersion": "12.6.0",
+    "categories": {
+      "performance": { "id": "performance", "score": 0.68 },
+      "accessibility": { "id": "accessibility", "score": 0.91 },
+      "best-practices": { "id": "best-practices", "score": 0.87 },
+      "seo": { "id": "seo", "score": 0.96 }
+    },
+    "audits": {
+      "first-contentful-paint": {
+        "id": "first-contentful-paint",
+        "title": "First Contentful Paint",
+        "score": 0.9,
+        "scoreDisplayMode": "numeric",
+        "displayValue": "1.8 s",
+        "numericValue": 1800,
+        "numericUnit": "millisecond"
+      },
+      "largest-contentful-paint": {
+        "id": "largest-contentful-paint",
+        "title": "Largest Contentful Paint",
+        "score": 0.55,
+        "scoreDisplayMode": "numeric",
+        "displayValue": "3.4 s",
+        "numericValue": 3400,
+        "numericUnit": "millisecond"
+      },
+      "total-blocking-time": {
+        "id": "total-blocking-time",
+        "title": "Total Blocking Time",
+        "score": 0.6,
+        "scoreDisplayMode": "numeric",
+        "displayValue": "310 ms",
+        "numericValue": 310,
+        "numericUnit": "millisecond"
+      },
+      "cumulative-layout-shift": {
+        "id": "cumulative-layout-shift",
+        "title": "Cumulative Layout Shift",
+        "score": 0.95,
+        "scoreDisplayMode": "numeric",
+        "displayValue": "0.04",
+        "numericValue": 0.04,
+        "numericUnit": "unitless"
+      },
+      "speed-index": {
+        "id": "speed-index",
+        "title": "Speed Index",
+        "score": 0.5,
+        "scoreDisplayMode": "numeric",
+        "displayValue": "3.9 s",
+        "numericValue": 3900,
+        "numericUnit": "millisecond"
+      },
+      "interactive": {
+        "id": "interactive",
+        "title": "Time to Interactive",
+        "score": 0.5,
+        "scoreDisplayMode": "numeric",
+        "displayValue": "4.6 s",
+        "numericValue": 4600,
+        "numericUnit": "millisecond"
+      },
+      "server-response-time": {
+        "id": "server-response-time",
+        "title": "Initial server response time was short",
+        "score": 0.97,
+        "scoreDisplayMode": "numeric",
+        "displayValue": "Root document took 120 ms",
+        "numericValue": 118,
+        "numericUnit": "millisecond"
+      },
+      "total-byte-weight": {
+        "id": "total-byte-weight",
+        "title": "Avoids enormous network payloads",
+        "score": 0.6,
+        "scoreDisplayMode": "numeric",
+        "displayValue": "Total size was 512 KiB",
+        "numericValue": 524288,
+        "numericUnit": "byte"
+      },
+      "network-requests": {
+        "id": "network-requests",
+        "title": "Network Requests",
+        "score": 1,
+        "scoreDisplayMode": "informative",
+        "details": {
+          "type": "opportunity",
+          "items": [
+            { "url": "https://example.com/", "totalBytes": 18240 },
+            { "url": "https://example.com/wp-content/themes/storefront/style.css", "totalBytes": 86220 },
+            { "url": "https://example.com/wp-content/themes/storefront/script.js", "totalBytes": 41200 },
+            { "url": "https://example.com/wp-content/plugins/woocommerce/assets/js/frontend.js", "totalBytes": 132400 },
+            { "url": "https://example.com/wp-content/uploads/2026/11/hero.jpg", "totalBytes": 148900 },
+            { "url": "https://example.com/wp-includes/js/jquery/jquery.min.js", "totalBytes": 89400 },
+            { "url": "https://example.com/wp-content/themes/storefront/fonts/inter.woff2", "totalBytes": 28800 },
+            { "url": "https://example.com/wp-content/uploads/2026/11/logo.svg", "totalBytes": 4100 },
+            { "url": "https://example.com/wp-content/plugins/woocommerce/assets/css/woocommerce.css", "totalBytes": 32400 },
+            { "url": "https://example.com/wp-content/themes/storefront/assets/icons.svg", "totalBytes": 6120 },
+            { "url": "https://example.com/wp-includes/css/dashicons.min.css", "totalBytes": 36000 },
+            { "url": "https://example.com/favicon.ico", "totalBytes": 1540 }
+          ]
+        }
+      },
+      "render-blocking-resources": {
+        "id": "render-blocking-resources",
+        "title": "Eliminate render-blocking resources",
+        "score": 0.5,
+        "scoreDisplayMode": "metricSavings",
+        "displayValue": "Potential savings of 1,240 ms",
+        "numericValue": 1240,
+        "numericUnit": "millisecond",
+        "details": {
+          "type": "opportunity",
+          "overallSavingsMs": 1240,
+          "overallSavingsBytes": 86220,
+          "items": [
+            {
+              "url": "https://example.com/wp-content/themes/storefront/style.css",
+              "entity": "example.com",
+              "isThirdParty": false,
+              "totalBytes": 86220,
+              "wastedBytes": 86220,
+              "wastedMs": 1240
+            }
+          ]
+        }
+      },
+      "unused-javascript": {
+        "id": "unused-javascript",
+        "title": "Reduce unused JavaScript",
+        "score": 0.4,
+        "scoreDisplayMode": "metricSavings",
+        "displayValue": "Potential savings of 96 KiB",
+        "numericValue": 2100,
+        "numericUnit": "millisecond",
+        "details": {
+          "type": "opportunity",
+          "overallSavingsMs": 2100,
+          "overallSavingsBytes": 98304,
+          "items": [
+            {
+              "url": "https://example.com/wp-content/plugins/woocommerce/assets/js/frontend.js",
+              "entity": "example.com",
+              "isThirdParty": false,
+              "totalBytes": 132400,
+              "wastedBytes": 98304,
+              "wastedMs": 2100
+            }
+          ]
+        }
+      },
+      "modern-image-formats": {
+        "id": "modern-image-formats",
+        "title": "Serve images in modern formats",
+        "score": 0.5,
+        "scoreDisplayMode": "metricSavings",
+        "displayValue": "Potential savings of 620 ms",
+        "numericValue": 620,
+        "numericUnit": "millisecond",
+        "details": {
+          "type": "opportunity",
+          "overallSavingsMs": 620,
+          "overallSavingsBytes": 71200,
+          "items": [
+            {
+              "url": "https://example.com/wp-content/uploads/2026/11/hero.jpg",
+              "entity": "example.com",
+              "isThirdParty": false,
+              "totalBytes": 148900,
+              "wastedBytes": 71200,
+              "wastedMs": 620
+            }
+          ]
+        }
+      },
+      "uses-long-cache-ttl": {
+        "id": "uses-long-cache-ttl",
+        "title": "Uses efficient cache policy on static assets",
+        "score": 0.3,
+        "scoreDisplayMode": "metricSavings",
+        "displayValue": "12 resources found",
+        "numericValue": 0,
+        "numericUnit": "millisecond",
+        "details": {
+          "type": "table",
+          "items": [
+            {
+              "url": "https://example.com/wp-content/themes/storefront/style.css",
+              "entity": "example.com",
+              "isThirdParty": false,
+              "totalBytes": 86220,
+              "wastedBytes": 86220
+            },
+            {
+              "url": "https://example.com/wp-content/plugins/woocommerce/assets/js/frontend.js",
+              "entity": "example.com",
+              "isThirdParty": false,
+              "totalBytes": 132400,
+              "wastedBytes": 132400
+            }
+          ]
+        }
+      }
+    },
+    "entities": [
+      {
+        "name": "example.com",
+        "isFirstParty": true,
+        "domains": ["example.com"]
+      }
+    ],
+    "stackPacks": [
+      {
+        "id": "wordpress",
+        "title": "WordPress",
+        "iconDataURL": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciLz4=",
+        "descriptions": {
+          "unused-javascript": "Plugin bundles load on every page even when their features are unused.",
+          "render-blocking-resources": "Theme and plugin stylesheets and scripts block first paint."
+        }
+      }
+    ]
+  },
+  "loadingExperience": {
+    "overall_category": "AVERAGE",
+    "metrics": {
+      "LARGEST_CONTENTFUL_PAINT_MS": {
+        "percentile": 3400,
+        "category": "AVERAGE",
+        "distributions": [
+          { "min": 0, "max": 2500, "proportion": 0.55 },
+          { "min": 2500, "max": 4000, "proportion": 0.3 },
+          { "min": 4000, "proportion": 0.15 }
+        ]
+      },
+      "INTERACTION_TO_NEXT_PAINT": {
+        "percentile": 180,
+        "category": "FAST",
+        "distributions": [
+          { "min": 0, "max": 200, "proportion": 0.9 },
+          { "min": 200, "proportion": 0.1 }
+        ]
+      },
+      "CUMULATIVE_LAYOUT_SHIFT_SCORE": {
+        "percentile": 4,
+        "category": "FAST",
+        "distributions": [
+          { "min": 0, "max": 10, "proportion": 0.82 },
+          { "min": 10, "proportion": 0.18 }
+        ]
+      },
+      "FIRST_CONTENTFUL_PAINT_MS": {
+        "percentile": 1900,
+        "category": "AVERAGE",
+        "distributions": [
+          { "min": 0, "max": 1800, "proportion": 0.48 },
+          { "min": 1800, "max": 3000, "proportion": 0.34 },
+          { "min": 3000, "proportion": 0.18 }
+        ]
+      },
+      "EXPERIMENTAL_TIME_TO_FIRST_BYTE": {
+        "percentile": 720,
+        "category": "FAST",
+        "distributions": [
+          { "min": 0, "max": 800, "proportion": 0.78 },
+          { "min": 800, "proportion": 0.22 }
+        ]
+      }
+    }
+  }
+}
