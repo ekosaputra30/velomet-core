@@ -245,10 +245,11 @@ func testWordPressCloudflare(t *testing.T) {
 	}
 }
 
-// assertEdgeGuard proves the tier-1 and edge-guard contract the full pipeline
-// cannot reach here: the detector leaves Version nil, so version-gated
-// custom_preset rules only activate with an explicit version. Given one, tier-1
-// must fire on the theme path and CF HIT must drop the page-cache rule.
+// assertEdgeGuard pins the tier-1 and edge-guard contract in isolation, with an
+// explicit version so the assertion does not depend on the detector's version
+// extraction. The full pipeline now reaches tier-1 on its own (the golden above
+// carries three custom_preset recommendations); this unit-level check keeps the
+// contract pinned even if a future detector change stops extracting a version.
 func assertEdgeGuard(t *testing.T) {
 	t.Helper()
 	item := contract.AuditItem{URL: strPtr("/wp-content/themes/storefront/style.css")}
