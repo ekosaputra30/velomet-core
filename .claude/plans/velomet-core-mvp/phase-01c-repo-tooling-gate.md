@@ -5,7 +5,7 @@
 **Parallel Wave:** Wave 1c (sequential setelah Phase 01b; **blocking** untuk Wave 2)
 **Author:** Daan Soedirman (architect, Divisi 1) & Anke van der Meer
 **Authoring CLI:** `claude`
-**Status:** 🟢 Executed (Group A green; Group B deferred to CI runner)
+**Status:** ✅ Done (`7fa3cc8`)
 **Completed Date:** 2026-12-01 (UTC+8)
 **Created:** 2026-12-01 (UTC+8)
 **Duration:** –

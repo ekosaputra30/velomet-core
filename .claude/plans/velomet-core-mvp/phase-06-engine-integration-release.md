@@ -11,7 +11,7 @@
 **Parallel Wave:** Wave 4 (final — butuh Phase 04 dan Phase 05)
 **Author:** Anke van der Meer & Lead Orchestrator
 **Authoring CLI:** `claude`
-**Status:** 🟡 Ready
+**Status:** ⛔ SUPERSEDED by `phase-06a` + `phase-06b` (revision D13, audit G2)
 **Completed Date:** –
 **Created:** 2026-11-29 09:34 (UTC+8)
 **Duration:** –

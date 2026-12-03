@@ -12,7 +12,7 @@
 **Parallel Wave:** Wave 3 (butuh Phase 02 dan Phase 03 selesai)
 **Author:** Anke van der Meer & Lead Orchestrator
 **Authoring CLI:** `claude`
-**Status:** 🟡 Ready
+**Status:** ⛔ SUPERSEDED by `phase-04a` + `phase-04b` (revision D12, audit G1/G3)
 **Completed Date:** –
 **Created:** 2026-11-29 09:34 (UTC+8)
 **Duration:** –
