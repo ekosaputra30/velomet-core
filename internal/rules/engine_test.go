@@ -236,6 +236,35 @@ func TestPriorityThresholds(t *testing.T) {
 	})
 }
 
+// TestNoDuplicateRecommendationIDs guards the multi-stack fallback collapse: an
+// audit covered by no preset or stack pack resolves to the same generic ID for
+// every stack, so the report must dedupe by recommendation ID, not just by
+// (stackID, auditID).
+func TestNoDuplicateRecommendationIDs(t *testing.T) {
+	recs, _ := Evaluate(Input{
+		Stacks: []contract.DetectedStack{
+			stack("wordpress", "6.4.0"),
+			stack("cloudflare", "2024.1.0"),
+			stack("php", "8.3.0"),
+		},
+		Audits: []contract.Audit{auditWith("server-response-time", 0.4,
+			auditItem("https://example.com/hero.jpg", 9000, nil))},
+	})
+	if len(recs) == 0 {
+		t.Fatal("expected at least one recommendation")
+	}
+	seen := map[string]bool{}
+	for _, rec := range recs {
+		if seen[rec.ID] {
+			t.Errorf("duplicate recommendation ID %q in %+v", rec.ID, recs)
+		}
+		seen[rec.ID] = true
+	}
+	if len(recs) != 1 || recs[0].ID != "generic-server-response-time" {
+		t.Fatalf("got %d recommendations %+v, want the single generic-server-response-time", len(recs), recs)
+	}
+}
+
 func TestEmptyStacks(t *testing.T) {
 	recs, warnings := Evaluate(Input{
 		Audits: []contract.Audit{auditWith("unused-javascript", 0.4,

@@ -66,6 +66,7 @@ func resolveTiers(in Input) ([]contract.Recommendation, []string) {
 	recs := []contract.Recommendation{}
 	warnings := []string{}
 	seen := map[string]bool{}
+	seenID := map[string]bool{}
 	for _, detected := range stacks {
 		preset, presetOK := presetForStack(in, detected.ID)
 		versionOK := presetOK && preset.AppliesToVersion(versionLabel(detected.Version))
@@ -77,10 +78,19 @@ func resolveTiers(in Input) ([]contract.Recommendation, []string) {
 			if !isOffending(audit) || seen[key] {
 				continue
 			}
-			if rec, ok := resolveOne(detected, audit, preset, versionOK); ok {
-				seen[key] = true
-				recs = append(recs, rec)
+			rec, ok := resolveOne(detected, audit, preset, versionOK)
+			if !ok {
+				continue
 			}
+			seen[key] = true
+			// Fallback recommendations carry the generic stack ID for every
+			// stack, so (stackID, auditID) is not unique across stacks. A
+			// report must never contain two recommendations with the same ID.
+			if seenID[rec.ID] {
+				continue
+			}
+			seenID[rec.ID] = true
+			recs = append(recs, rec)
 		}
 	}
 	return recs, warnings
