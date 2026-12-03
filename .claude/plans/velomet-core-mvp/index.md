@@ -6,17 +6,17 @@
 **Authoring CLI:** `claude`
 **Current Version:** `0.0.0`
 **Target Release Version:** `0.1.0` (MINOR — first public MVP release of the PSI-to-framework-recommendation engine)
-**Status:** APPROVED (3/10 phases completed: Phase 01 ✅ d2a9416, Phase 01b ✅ 9cba8ce, Phase 01c ✅ 7fa3cc8; Group A green, Group B deferred to CI runner; Wave 2 unlocked by HG3 Wave 1c PASS)
+**Status:** COMPLETED (10/10 phases — Phase 01 ✅ d2a9416, 01b ✅ 9cba8ce, 01c ✅ 7fa3cc8, 02 ✅ 32dbb95, 03 ✅ 91d7915, 05 ✅ a492303, 04a ✅ b1181c9, 04b ✅ c08b903, 06a ✅ 16436f5, 06b ✅ e2a5a4a)
 **Target Delivery:** Multi-Phase Modular Architecture, 4 execution waves
 **Confidence Score:** 97%
 **Confidence Rationale:** Hard Gate 1B final re-audit by independent auditor Bram: **VERDICT: PASS**; G1–G8 all closed. Historical trail: an earlier 78% from audit `daan-audit-2` REJECT and a still-earlier retracted self-assigned 97% both predate this independently-audited 97% — see §12.
 **Baseline Audit Reference:** Tidak ada laporan audit formal. Baseline ground-truth = [`docs/master-prd-blueprint-velomet-core.pdf`](../../docs/master-prd-blueprint-velomet-core.pdf) (4 hlm, §1–§5) + probe disk langsung 2026-11-29 (0 file `*.go`, Kanban kosong, `go.mod` berisi cobra + modernc/sqlite, `web/` hanya `package.json`).
 **Created:** 2026-11-29 09:34 (UTC+8)
-**Completed Date:** –
-**Duration:** –
-**Last Updated:** 2026-12-01 (Phase 01c inserted by revision D15; critic verdict REJECT on the original pull-forward proposal superseded by a minimal-diff scope)
+**Completed Date:** 2026-12-03 16:10 (UTC+8)
+**Duration:** 2026-11-29 09:34 → 2026-12-03 16:10 (4d 6h 36m, wall clock; multi-session)
+**Last Updated:** 2026-12-03 (all 10 phases complete; awaiting Hard Gate 3 Wave 4 verifier before the v0.1.0 tag)
 **Verification Verdict:** ✅ PASS — Hard Gate 1B final re-audit by independent auditor Bram scored 97% (**VERDICT: PASS**); blockers G1–G4 and remediations G5–G8 all closed. Hard Gate 2 **APPROVED** 2026-11-29 by CEO (Anke's principal). Autoritas isi: 5 laporan spesialis (analyst, architect-ABORTED, security, test-engineer, ui-designer) + 4 keputusan scope terkunci dari user + HG1B audit artifact [`docs/audit/hg1b-bram-audit.md`](../../docs/audit/hg1b-bram-audit.md).
-**Next Milestone:** Wave 4b dispatch (Phase 06b — fixtures, E2E scenarios index §7, release workflow, README/CHANGELOG, repo hygiene). Phase 06a `16436f5` produces a working 6.25 MB static binary. Phase 06b is the final phase before the `v0.1.0` tag.
+**Next Milestone:** Hard Gate 3 Wave 4 independent verifier, then the `v0.1.0` tag. All 10 phases are committed; 11/11 packages green; 6/6 E2E scenarios pass; static binary 6,250,648 bytes.
 **Primary Keywords:** `velomet`, `psi-api-v5`, `engine-report`, `framework-detection`, `ssrf-guard`, `recommendation-engine`, `stack-packs`, `byok`
 
 ---
@@ -244,7 +244,7 @@ graph TD
 | **Phase 04b** | Rule Engine & Anti-Hallucination Filter | `phase-04b-rules-engine-and-filter.md` | `internal/rules/*` (`engine.go`, `engine_test.go`, `filter.go`, `filter_test.go`) | **Wave 3b (after 04a)** | ✅ Done (`c08b903`) |
 | ~~Phase 04~~ | ~~Rule Engine, Packs & MVP Presets~~ | `phase-04-rule-engine-and-presets.md` | **SUPERSEDED** oleh 04a+04b (G1/G3, D12) | — | ⛔ Superseded |
 | **Phase 06a** | Engine Orchestration & CLI Wiring | `phase-06a-engine-and-cli-wiring.md` | `internal/engine/*`, `cmd/velomet/analyze.go`, `cmd/velomet/run.go`, `cmd/velomet/run_test.go`, `cmd/velomet/main.go` **[AMEND]**, `cmd/velomet/version.go` **[AMEND]** | **Wave 4a** | ✅ Done (`16436f5`) |
-| **Phase 06b** | Fixtures, E2E, Release & Repo Hygiene | `phase-06b-fixtures-e2e-release.md` | `internal/test/fixtures/*`, `internal/test/e2e_test.go`, `.github/workflows/release.yml`, `README.md`, `CHANGELOG.md`, `biome.json` **[DELETE]**, `CLAUDE.md` **[AMEND]**, `web/` **[DELETE]** | **Wave 4b (after 06a)** | 🔲 Blocked by P06a |
+| **Phase 06b** | Fixtures, E2E, Release & Repo Hygiene | `phase-06b-fixtures-e2e-release.md` | `internal/test/fixtures/*`, `internal/test/e2e_test.go`, `.github/workflows/release.yml`, `README.md`, `CHANGELOG.md`, `biome.json` **[DELETE]**, `CLAUDE.md` **[AMEND]**, `web/` **[DELETE]** | **Wave 4b (after 06a)** | ✅ Done (`e2a5a4a`) |
 | ~~Phase 06~~ | ~~Engine Wiring, E2E & Release~~ | `phase-06-engine-integration-release.md` | **SUPERSEDED** oleh 06a+06b (G2, D13) | — | ⛔ Superseded |
 
 **Aturan AMEND eksplisit:** hanya dua file Phase 01 yang boleh disentuh Phase 06 `cmd/velomet/main.go` dan `cmd/velomet/version.go`, dan hanya untuk (a) mengganti stub `analyze` dengan dispatch ke `run()`, (b) menaikkan metadata versi ke `0.1.0`. Tidak ada file `internal/contract/*` yang boleh disentuh setelah Wave 1. Pelanggaran = Hard Gate 3 REJECT.
