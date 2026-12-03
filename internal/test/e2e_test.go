@@ -38,11 +38,9 @@ const (
 type fixedClock struct{ t time.Time }
 
 func (c fixedClock) Now() time.Time { return c.t }
-
 func testClock() fixedClock {
 	return fixedClock{t: time.Date(2026, 11, 29, 9, 34, 0, 0, time.UTC)}
 }
-
 func emptyEnv(string) string { return "" }
 
 type roundTripFunc func(*http.Request) (*http.Response, error)
@@ -59,7 +57,6 @@ type staticPSI struct{ raw *contract.RawPSIResponse }
 func (s staticPSI) Fetch(context.Context, string, psi.Options) (*contract.RawPSIResponse, error) {
 	return s.raw, nil
 }
-
 func respond(status int, body []byte, header http.Header) *http.Response {
 	if header == nil {
 		header = http.Header{}
@@ -81,7 +78,6 @@ func pageAndPSI(psiBody, pageBody []byte, pageHeader http.Header) *http.Client {
 		return respond(http.StatusOK, pageBody, pageHeader), nil
 	})}
 }
-
 func fixture(t *testing.T, name string) []byte {
 	t.Helper()
 	data, err := os.ReadFile(filepath.Join("fixtures", name))
@@ -90,7 +86,6 @@ func fixture(t *testing.T, name string) []byte {
 	}
 	return data
 }
-
 func rawFixture(t *testing.T, name string) *contract.RawPSIResponse {
 	t.Helper()
 	var raw contract.RawPSIResponse
@@ -99,14 +94,12 @@ func rawFixture(t *testing.T, name string) *contract.RawPSIResponse {
 	}
 	return &raw
 }
-
 func checkErr(t *testing.T, err error) {
 	t.Helper()
 	if err != nil {
 		t.Fatalf("engine returned error: %v", err)
 	}
 }
-
 func render(t *testing.T, report contract.EngineReport, format formatter.Format) string {
 	t.Helper()
 	var buf bytes.Buffer
@@ -139,7 +132,6 @@ func runEngine(t *testing.T, rawURL string, opts engine.Options) (int, string, s
 	}
 	return contract.ExitOK, stdout.String(), stderr.String()
 }
-
 func assertSchema(t *testing.T, payload string) {
 	t.Helper()
 	doc, err := jsonschema.UnmarshalJSON(strings.NewReader(string(contract.SchemaJSON())))
@@ -182,7 +174,6 @@ func scrub(t *testing.T, payload string) string {
 	}
 	return string(out)
 }
-
 func findStack(report contract.EngineReport, id string) *contract.DetectedStack {
 	for i := range report.DetectedStacks {
 		if report.DetectedStacks[i].ID == id {
@@ -191,7 +182,6 @@ func findStack(report contract.EngineReport, id string) *contract.DetectedStack 
 	}
 	return nil
 }
-
 func findRec(recs []contract.Recommendation, id string) *contract.Recommendation {
 	for i := range recs {
 		if recs[i].ID == id {
@@ -200,7 +190,6 @@ func findRec(recs []contract.Recommendation, id string) *contract.Recommendation
 	}
 	return nil
 }
-
 func hasSubstr(values []string, substr string) bool {
 	for _, value := range values {
 		if strings.Contains(value, substr) {
@@ -209,10 +198,8 @@ func hasSubstr(values []string, substr string) bool {
 	}
 	return false
 }
-
 func strPtr(v string) *string   { return &v }
 func f64Ptr(v float64) *float64 { return &v }
-
 func TestE2E(t *testing.T) {
 	t.Run("wordpress_cloudflare_happy_path", testWordPressCloudflare)
 	t.Run("nextjs_third_party_majority", testNextJSThirdParty)
