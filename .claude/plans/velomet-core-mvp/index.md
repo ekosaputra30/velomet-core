@@ -6,7 +6,8 @@
 **Authoring CLI:** `claude`
 **Current Version:** `0.0.0`
 **Target Release Version:** `0.1.0` (MINOR — first public MVP release of the PSI-to-framework-recommendation engine)
-**Status:** APPROVED — 10/10 phases built; HG3 Wave 4 audit 1 **REJECT** (2 blockers, fixed in `9de113c`/`bf8f38e`/`9f2706b`); audit 2 **REJECT** (1 hygiene blocker). No `v0.1.0` tag.
+**Status:** APPROVED — 10/10 phases built; HG3 Wave 4 audit 1 **REJECT** (2 blockers, fixed in `9de113c`/`bf8f38e`/`9f2706b`); audit 2 **REJECT** (1 hygiene blocker, fixed in `ced044d`). No `v0.1.0` tag.
+**Tooling note:** any line reading `✅ COMPLETED` above is written by `acs` Kanban sync from a stale `blueprint_status` column, not by the author. Commit `ced044d` is the authoritative record.
 **Phase Commits:** 01 `d2a9416` · 01b `9cba8ce` · 01c `7fa3cc8` · 02 `32dbb95` · 03 `91d7915` · 05 `a492303` · 04a `b1181c9` · 04b `c08b903` · 06a `16436f5` · 06b `e2a5a4a`
 **Target Delivery:** Multi-Phase Modular Architecture, 4 execution waves
 **Confidence Score:** 97%
