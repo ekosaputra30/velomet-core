@@ -253,8 +253,7 @@ func TestProbeTTFBUsesInjectedClock(t *testing.T) {
 }
 
 func TestRedirectToLoopbackIsFatal(t *testing.T) {
-	var target *httptest.Server
-	target = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	}))
 	defer target.Close()
