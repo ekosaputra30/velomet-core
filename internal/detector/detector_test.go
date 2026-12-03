@@ -4,6 +4,7 @@ import (
 	"embed"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/ekosaputra30/velomet-core/internal/contract"
@@ -146,6 +147,66 @@ func TestDetectNilInputs(t *testing.T) {
 	}
 }
 
+func TestDetectorPopulatesVersion(t *testing.T) {
+	cases := []struct {
+		name  string
+		probe *contract.ProbeData
+		stack string
+		want  *string
+	}{
+		{
+			name:  "wordpress generator meta",
+			probe: &contract.ProbeData{HTMLSnippet: `<meta name="generator" content="WordPress 6.7">`},
+			stack: "wordpress",
+			want:  strPtr("6.7"),
+		},
+		{
+			name:  "php powered-by header",
+			probe: &contract.ProbeData{Headers: map[string]string{"x-powered-by": "PHP/8.2.18"}},
+			stack: "php",
+			want:  strPtr("8.2.18"),
+		},
+		{
+			name:  "nextjs build hash is not a version",
+			probe: &contract.ProbeData{AssetURLs: []string{"https://example.com/_next/static/chunks/main-app-8f2c1d.js"}},
+			stack: "nextjs",
+			want:  nil,
+		},
+		{
+			name: "laravel signals carry no version",
+			probe: &contract.ProbeData{
+				Headers:     map[string]string{"x-powered-by": "PHP/8.3.6"},
+				CookieNames: []string{"laravel_session"},
+				AssetURLs:   []string{"https://example.com/build/assets/app-9f3c1a.js"},
+			},
+			stack: "laravel",
+			want:  nil,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			stack, ok := findStack(Detect(Input{Probe: tc.probe}), tc.stack)
+			if !ok {
+				t.Fatalf("stack %q not detected", tc.stack)
+			}
+			if tc.want == nil {
+				if stack.Version != nil {
+					t.Fatalf("stack %q version = %q, want nil", tc.stack, *stack.Version)
+				}
+				return
+			}
+			if stack.Version == nil {
+				t.Fatalf("stack %q version = nil, want %q", tc.stack, *tc.want)
+			}
+			if *stack.Version != *tc.want {
+				t.Fatalf("stack %q version = %q, want %q", tc.stack, *stack.Version, *tc.want)
+			}
+		})
+	}
+}
+
+func strPtr(value string) *string { return &value }
+
 func TestPresetOverride(t *testing.T) {
 	fixture := loadCase(t, "wordpress")
 	got := Detect(Input{Probe: fixture.Probe, PSI: fixture.PSI, PresetID: "nextjs"})
@@ -197,11 +258,11 @@ func TestConfidenceFloor(t *testing.T) {
 func TestDeterministicOrder(t *testing.T) {
 	fixture := loadCase(t, "wordpress")
 	first := Detect(Input{Probe: fixture.Probe, PSI: fixture.PSI})
-	baseline := fmt.Sprintf("%+v", first)
+	baseline := fingerprint(first)
 	for i := 0; i < 50; i++ {
 		next := Detect(Input{Probe: fixture.Probe, PSI: fixture.PSI})
-		if fmt.Sprintf("%+v", next) != baseline {
-			t.Fatalf("run %d diverged:\n%s\n%s", i, baseline, fmt.Sprintf("%+v", next))
+		if fingerprint(next) != baseline {
+			t.Fatalf("run %d diverged:\n%s\n%s", i, baseline, fingerprint(next))
 		}
 	}
 	for i := 1; i < len(first); i++ {
@@ -212,4 +273,19 @@ func TestDeterministicOrder(t *testing.T) {
 			t.Errorf("order not id-asc tie-break at %d: %+v", i, first)
 		}
 	}
+}
+
+// fingerprint renders stacks by value, dereferencing Version so pointer identity
+// never makes two identical runs look different.
+func fingerprint(stacks []contract.DetectedStack) string {
+	var b strings.Builder
+	for _, stack := range stacks {
+		version := "nil"
+		if stack.Version != nil {
+			version = *stack.Version
+		}
+		fmt.Fprintf(&b, "%s|%s|%s|%.2f|%s|%s|%v\n",
+			stack.ID, stack.Name, stack.Category, stack.Confidence, stack.Source, version, stack.Evidence)
+	}
+	return b.String()
 }

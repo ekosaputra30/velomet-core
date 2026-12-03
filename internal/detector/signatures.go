@@ -144,3 +144,51 @@ func matchedAsset(values []string, pattern string) string {
 	}
 	return pattern
 }
+
+// extractVersion reads a version from the signal that produced the match.
+// Only signals that expose a real version carry one; everything else is nil.
+func extractVersion(sig signature, probe *contract.ProbeData) *string {
+	if probe == nil {
+		return nil
+	}
+	switch {
+	case sig.Kind == sigMeta && sig.StackID == "wordpress":
+		return tokenVersion(probe.HTMLSnippet, "wordpress")
+	case sig.Kind == sigHeader && sig.StackID == "php" && sig.Key == "x-powered-by":
+		value, ok := headerValue(probe.Headers, sig.Key)
+		if !ok {
+			return nil
+		}
+		return tokenVersion(value, "php/")
+	}
+	return nil
+}
+
+// tokenVersion returns the dotted numeric version that follows token, or nil.
+func tokenVersion(text, token string) *string {
+	index := strings.Index(strings.ToLower(text), token)
+	if index < 0 {
+		return nil
+	}
+	return leadingVersion(text[index+len(token):])
+}
+
+// leadingVersion parses a dotted numeric version at the start of s, skipping
+// leading whitespace and slash separators. It never guesses a missing version.
+func leadingVersion(s string) *string {
+	s = strings.TrimLeft(s, " \t/")
+	end := 0
+	for end < len(s) && ((s[end] >= '0' && s[end] <= '9') || s[end] == '.') {
+		end++
+	}
+	candidate := strings.TrimRight(s[:end], ".")
+	if candidate == "" || candidate[0] < '0' || candidate[0] > '9' {
+		return nil
+	}
+	for _, part := range strings.Split(candidate, ".") {
+		if part == "" {
+			return nil
+		}
+	}
+	return &candidate
+}

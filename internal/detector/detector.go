@@ -21,6 +21,7 @@ type candidate struct {
 	Category   string
 	Source     string
 	Confidence float64
+	Version    *string
 	Evidence   []string
 }
 
@@ -58,6 +59,9 @@ func accrue(acc map[string]*candidate, sig signature, probe *contract.ProbeData)
 		entry.Source = sig.Source
 	}
 	entry.Evidence = appendUnique(entry.Evidence, sig.evidenceFor(probe))
+	if entry.Version == nil {
+		entry.Version = extractVersion(sig, probe)
+	}
 }
 
 // presetCatalog maps the four MVP preset IDs to their canonical stack metadata.
@@ -106,6 +110,7 @@ func assemble(cands []candidate) []contract.DetectedStack {
 			Category:   cand.Category,
 			Confidence: cand.Confidence,
 			Source:     cand.Source,
+			Version:    cand.Version,
 			Evidence:   evidence,
 		})
 	}
