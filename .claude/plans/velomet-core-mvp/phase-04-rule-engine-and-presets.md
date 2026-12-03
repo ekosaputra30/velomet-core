@@ -24,9 +24,9 @@
 Inti nilai produk: mengubah audit generik menjadi rekomendasi spesifik framework lewat resolusi 3-tier, filter anti-halusinasi, dan peringkat dampak.
 
 - **In-Scope**:
-  - [ ] `internal/packs`: embed 4 preset YAML + snapshot `lighthouse-stack-packs` + metadata provenance.
-  - [ ] `internal/rules/engine.go`: resolusi tier 1 → 2 → 3, agregasi, ranking `impactScore`.
-  - [ ] `internal/rules/filter.go`: filter 1st-vs-3rd-party dan Edge Conflict Guard.
+  - [x] `internal/packs`: embed 4 preset YAML + snapshot `lighthouse-stack-packs` + metadata provenance.
+  - [x] `internal/rules/engine.go`: resolusi tier 1 → 2 → 3, agregasi, ranking `impactScore`.
+  - [x] `internal/rules/filter.go`: filter 1st-vs-3rd-party dan Edge Conflict Guard.
 - **Out-of-Scope**:
   - Preset Astro & CodeIgniter (PDF §5, deferred v0.2+).
   - `--runs 3` median aggregation (deferred).
@@ -239,13 +239,13 @@ Kontrak beku: `Evaluate` deterministik; `source` hanya 3 nilai enum; `stackId` t
 
 ## ✅ 6. Definition of Done (DoD) Checklist
 
-- [ ] Test 3-tier ditulis lebih dulu dan terbukti GAGAL.
-- [ ] `go test -race -count=1 ./internal/packs/... ./internal/rules/...` 100% pass, 0 skip.
-- [ ] `go test -count=50 ./internal/rules/...` deterministik.
-- [ ] Empat preset MVP ada, masing-masing punya ≥3 rule, semuanya memuat `auditId` yang eksis di fixture.
-- [ ] `stack-packs.meta.json` punya `commitSha` non-kosong (diuji).
-- [ ] Filter pihak ketiga terbukti di 50/50 dan 51%.
-- [ ] Edge guard terbukti menekan `wp-page-cache-plugin` pada CF HIT.
-- [ ] `stackId` tidak pernah kosong (diuji pada `detectedStacks` kosong).
-- [ ] `gofmt -l`, `go vet`, `golangci-lint` bersih.
-- [ ] Atomic commit: `feat(rules): add 3-tier rule engine with embedded mvp presets [phase-04]`.
+- [x] Test 3-tier ditulis lebih dulu dan terbukti GAGAL.
+- [x] `go test -race -count=1 ./internal/packs/... ./internal/rules/...` 100% pass, 0 skip.
+- [x] `go test -count=50 ./internal/rules/...` deterministik.
+- [x] Empat preset MVP ada, masing-masing punya ≥3 rule, semuanya memuat `auditId` yang eksis di fixture.
+- [x] `stack-packs.meta.json` punya `commitSha` non-kosong (diuji).
+- [x] Filter pihak ketiga terbukti di 50/50 dan 51%.
+- [x] Edge guard terbukti menekan `wp-page-cache-plugin` pada CF HIT.
+- [x] `stackId` tidak pernah kosong (diuji pada `detectedStacks` kosong).
+- [x] `gofmt -l`, `go vet`, `golangci-lint` bersih.
+- [x] Atomic commit: `feat(rules): add 3-tier rule engine with embedded mvp presets [phase-04]`.
