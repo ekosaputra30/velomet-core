@@ -22,10 +22,10 @@ Membuktikan keenam skenario E2E index §7 dengan fixture lengkap, mem-publikasik
 schema, dan membersihkan sisa repo (`web/`, `biome.json`, `CLAUDE.md`).
 
 - **In-Scope**:
-  - [ ] Fixture E2E lengkap + 6 skenario index §7 (`e2e_test.go`, build tag `integration`).
-  - [ ] Release workflow cross-compile static + publikasi schema; CI (`go vet`, `golangci-lint`, `go test -race`).
-  - [ ] `README.md` + `CHANGELOG.md` entri `0.1.0`.
-  - [ ] `web/` [DELETE] (D2), `biome.json` [DELETE] (yatim), `CLAUDE.md` [AMEND] (hapus `npm test`/`biome check`).
+  - [x] Fixture E2E lengkap + 6 skenario index §7 (`e2e_test.go`, build tag `integration`).
+  - [x] Release workflow cross-compile static + publikasi schema; CI (`go vet`, `golangci-lint`, `go test -race`).
+  - [x] `README.md` + `CHANGELOG.md` entri `0.1.0`.
+  - [x] `web/` [DELETE] (D2), `biome.json` [DELETE] (yatim), `CLAUDE.md` [AMEND] (hapus `npm test`/`biome check`).
 - **Out-of-Scope**:
   - Engine/CLI wiring — milik Phase 06a.
   - Homebrew/npm packaging; `velomet serve` (v0.2+).

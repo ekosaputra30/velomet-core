@@ -25,9 +25,9 @@ Menyediakan seluruh aset data yang di-embed ke binary: 4 preset YAML MVP, snapsh
 (nol fetch jaringan di build maupun runtime).
 
 - **In-Scope**:
-  - [ ] `internal/packs/embed.go`: `//go:embed` preset + stack-packs; aksesor `LoadPreset`, `StackPack`, `Fallback`.
-  - [ ] 4 preset YAML MVP: WordPress, Next.js, Vue/Vite, Laravel.
-  - [ ] `stack-packs.json` (snapshot) + `stack-packs.meta.json` (provenance: repo, commitSha, snapshotDate).
+  - [x] `internal/packs/embed.go`: `//go:embed` preset + stack-packs; aksesor `LoadPreset`, `StackPack`, `Fallback`.
+  - [x] 4 preset YAML MVP: WordPress, Next.js, Vue/Vite, Laravel.
+  - [x] `stack-packs.json` (snapshot) + `stack-packs.meta.json` (provenance: repo, commitSha, snapshotDate).
 - **Out-of-Scope**:
   - Rule engine 3-tier, impact ranking, filter 1st-vs-3rd-party, Edge Conflict Guard — semuanya **Phase 04b** (`internal/rules/*`).
   - Preset Astro & CodeIgniter (PDF §5, deferred v0.2+).

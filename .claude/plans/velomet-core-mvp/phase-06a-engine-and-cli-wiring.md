@@ -25,8 +25,8 @@ Merangkai paket-paket Wave 1–3 menjadi satu pipeline orkestrasi yang dapat dij
 stdout/stderr dan exit code 0/2.
 
 - **In-Scope**:
-  - [ ] `internal/engine`: `AnalyzeURL` (PSI + prober paralel) dan `AnalyzeFromRawPSI` (tanpa jaringan).
-  - [ ] `cmd/velomet`: wiring flag, stdout/stderr discipline, exit code 0/2; AMEND D9 `main.go`/`version.go`.
+  - [x] `internal/engine`: `AnalyzeURL` (PSI + prober paralel) dan `AnalyzeFromRawPSI` (tanpa jaringan).
+  - [x] `cmd/velomet`: wiring flag, stdout/stderr discipline, exit code 0/2; AMEND D9 `main.go`/`version.go`.
 - **Out-of-Scope**:
   - Fixture E2E, skenario E2E index §7, release workflow, docs/repo hygiene — semuanya **Phase 06b**.
   - `velomet serve`, `--runs 3`, `--min-score` (v0.2+).

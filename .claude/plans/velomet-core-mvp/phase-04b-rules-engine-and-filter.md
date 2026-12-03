@@ -27,8 +27,8 @@ Mengubah audit ternormalisasi + preset/stack-packs (dari Phase 04a) menjadi reko
 framework lewat resolusi 3-tier, filter anti-halusinasi, dan peringkat dampak.
 
 - **In-Scope**:
-  - [ ] `internal/rules/engine.go`: resolusi tier 1 → 2 → 3, agregasi, ranking `impactScore`.
-  - [ ] `internal/rules/filter.go`: filter 1st-vs-3rd-party dan Edge Conflict Guard.
+  - [x] `internal/rules/engine.go`: resolusi tier 1 → 2 → 3, agregasi, ranking `impactScore`.
+  - [x] `internal/rules/filter.go`: filter 1st-vs-3rd-party dan Edge Conflict Guard.
 - **Out-of-Scope**:
   - Pemuatan preset/stack-packs — milik Phase 04a (`internal/packs/*`); fase ini mengonsumsinya lewat aksesor `packs.LoadPreset`/`packs.StackPack`/`packs.Fallback`.
   - `--runs 3` median aggregation, `--min-score` budget gate (deferred, D4).
