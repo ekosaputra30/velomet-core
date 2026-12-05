@@ -2,9 +2,11 @@ package formatter
 
 import (
 	"bytes"
+	"errors"
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/ekosaputra30/velomet-core/internal/contract"
 )
@@ -204,5 +206,137 @@ func TestPrettyNilPointersDoNotPanic(t *testing.T) {
 	out := renderPretty(t, report)
 	if len(out) == 0 {
 		t.Fatal("expected non-empty pretty output")
+	}
+}
+
+// longURL is the real-world offending sample: a long path with no spaces, so
+// the only space inside the first prettyWidth bytes is the continuation indent.
+const longURL = "https://onelifeadventures.com/wp-content/themes/Divi/core/admin/fonts/modules/all/modules.woff"
+
+func longURLReport() contract.EngineReport {
+	report := contract.NewEmptyReport()
+	report.Meta.RequestedURL = "https://example.com"
+	report.Recommendations = []contract.Recommendation{
+		{
+			Priority:    "high",
+			ImpactScore: 74,
+			Title:       "Preload web fonts",
+			Source:      "custom_preset",
+			OffendingItems: []contract.AuditItem{
+				{URL: strPtr(longURL)},
+			},
+		},
+	}
+	return report
+}
+
+var errOutputLimit = errors.New("limited buffer: output limit exceeded")
+
+// limitedBuffer caps total bytes so a runaway render fails instead of growing
+// memory without bound. It is not safe for concurrent use; each render owns one.
+type limitedBuffer struct {
+	bytes.Buffer
+	limit int
+}
+
+func (b *limitedBuffer) Write(p []byte) (int, error) {
+	if b.Len()+len(p) > b.limit {
+		return 0, errOutputLimit
+	}
+	return b.Buffer.Write(p)
+}
+
+// TestPrettyLongUnbrokenURLTerminates guards the infinite-loop regression: the
+// wrap loop must consume input on every iteration, even when the only space in
+// the window is the two-space continuation indent.
+func TestPrettyLongUnbrokenURLTerminates(t *testing.T) {
+	const (
+		timeout  = 2 * time.Second
+		maxLines = 200
+		maxBytes = 64 << 10
+	)
+	type renderResult struct {
+		out []byte
+		err error
+	}
+	done := make(chan renderResult, 1)
+	go func() {
+		buf := &limitedBuffer{limit: maxBytes}
+		err := WritePretty(buf, longURLReport())
+		done <- renderResult{out: buf.Bytes(), err: err}
+	}()
+
+	var res renderResult
+	select {
+	case res = <-done:
+	case <-time.After(timeout):
+		t.Fatalf("WritePretty did not terminate within %s on a long space-free URL", timeout)
+	}
+	if res.err != nil {
+		t.Fatalf("WritePretty: %v", res.err)
+	}
+
+	lines := strings.Split(strings.TrimSuffix(string(res.out), "\n"), "\n")
+	if len(lines) > maxLines {
+		t.Fatalf("rendered %d lines, want at most %d", len(lines), maxLines)
+	}
+	for i, line := range lines {
+		if len(line) > prettyWidth {
+			t.Fatalf("line %d is %d chars (>%d): %q", i+1, len(line), prettyWidth, line)
+		}
+	}
+
+	// Whitespace is the only thing wrapping may drop, so the URL must survive
+	// intact once whitespace is removed from the rendered output.
+	strippedOut := strings.Join(strings.Fields(string(res.out)), "")
+	if !strings.Contains(strippedOut, longURL) {
+		t.Fatalf("wrapped output lost URL content; want substring %q in %q", longURL, strippedOut)
+	}
+}
+
+func TestPrettyProseWrapsWithinWidth(t *testing.T) {
+	report := contract.NewEmptyReport()
+	report.Recommendations = []contract.Recommendation{
+		{
+			Priority:    "high",
+			ImpactScore: 61,
+			Title:       strings.TrimSpace(strings.Repeat("render blocking stylesheet ", 8)),
+			Source:      "custom_preset",
+		},
+	}
+	out := string(renderPretty(t, report))
+	lines := strings.Split(strings.TrimSuffix(out, "\n"), "\n")
+	for i, line := range lines {
+		if len(line) > prettyWidth {
+			t.Fatalf("line %d is %d chars (>%d): %q", i+1, len(line), prettyWidth, line)
+		}
+	}
+	if !strings.Contains(strings.Join(strings.Fields(out), " "), "render blocking stylesheet") {
+		t.Fatalf("wrapped prose lost content:\n%s", out)
+	}
+}
+
+// TestWrapTextTerminatesAndPreservesContent documents that wrapText's hard-cut
+// loop shrinks the word by width on every pass for all widths used in practice
+// (writeTable clamps width to at least 8).
+func TestWrapTextTerminatesAndPreservesContent(t *testing.T) {
+	const width = 8
+	longWord := strings.Repeat("x", 53)
+	done := make(chan []string, 1)
+	go func() { done <- wrapText("alpha "+longWord+" omega", width) }()
+
+	var chunks []string
+	select {
+	case chunks = <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("wrapText did not terminate")
+	}
+	for i, chunk := range chunks {
+		if len(chunk) > width {
+			t.Fatalf("chunk %d is %d chars (>%d): %q", i, len(chunk), width, chunk)
+		}
+	}
+	if got := strings.Join(chunks, ""); got != "alpha"+longWord+"omega" {
+		t.Fatalf("wrapText lost content: got %q", got)
 	}
 }
