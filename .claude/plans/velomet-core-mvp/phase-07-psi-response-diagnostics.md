@@ -31,10 +31,10 @@
 Make an HTTP 200 PSI response that fails JSON parsing diagnosable without exposing secrets or changing the frozen report contract. Add concise analysis/request progress to stderr while preserving report-only stdout, including JSON mode.
 
 - **In-Scope**:
-  - [ ] Detect when a PSI body exceeds the existing 8 MiB read cap instead of silently treating the capped prefix as an ordinary JSON parse failure.
-  - [ ] Preserve `E_PSI_MALFORMED`; provide a safe distinction between oversized, HTML-like, and invalid-JSON response data through fixed error text or structured diagnostic fields, without response excerpts.
-  - [ ] Emit PSI attempt lifecycle diagnostics and CLI progress only to stderr.
-  - [ ] Test status, content type, declared content length, bytes read, elapsed duration, secret/URL/body redaction, and output stream separation.
+  - [x] Detect when a PSI body exceeds the existing 8 MiB read cap instead of silently treating the capped prefix as an ordinary JSON parse failure.
+  - [x] Preserve `E_PSI_MALFORMED`; provide a safe distinction between oversized, HTML-like, and invalid-JSON response data through fixed error text or structured diagnostic fields, without response excerpts.
+  - [x] Emit PSI attempt lifecycle diagnostics and CLI progress only to stderr.
+  - [x] Test status, content type, declared content length, bytes read, elapsed duration, secret/URL/body redaction, and output stream separation.
 - **Out-of-Scope**:
   - API/schema/report/error-code taxonomy changes, retry-policy changes, response-body logging, API calls with real credentials, key-file reads, release/push/commit, and edits to historical plans or the parent index.
   - Changes to files outside the four listed targets.
@@ -259,14 +259,14 @@ No chunk owns more than two files. Do not edit `internal/engine`, `internal/netg
 
 ## ✅ 6. Definition of Done (DoD) Checklist
 
-- [ ] Tests were authored first and demonstrated the intended failures before implementation.
-- [ ] Responses above 8 MiB are identified explicitly as `oversized` while retaining `E_PSI_MALFORMED`; HTML-like and invalid-JSON classes follow the stated precedence.
-- [ ] Status is evaluated before body classification: a 500 response with a body larger than 8 MiB still retries and never reports `oversized`, preserving the frozen 429/500-only retry policy.
-- [ ] An advancing-clock test asserts a known non-zero elapsed duration (not the zero-only `fixedClock`).
-- [ ] Diagnostics/progress are stderr-only and limited to the allowlisted `Event` fields; no key, full URL, host, query value, body, or body excerpt is emitted.
-- [ ] A nil observer emits nothing and preserves existing behavior.
-- [ ] A CLI regression test with a nil `Deps.Clock` completes without panic and emits exactly one `psi.attempt.start` and exactly one `psi.attempt.end` event per attempt — two events total for a single attempt (proving `psi.withDefaults` defaults `Clock`).
-- [ ] JSON stdout purity, fatal-error stdout emptiness, and existing report/schema contracts are verified.
-- [ ] Focused and full Go tests plus `go vet` pass; `gofmt -l` is empty.
-- [ ] Only the four target files are changed; the parent `index.md` and all historical phase plans are untouched.
-- [ ] No live authenticated request, key-file read, commit, or push was performed.
+- [x] Tests were authored first and demonstrated the intended failures before implementation.
+- [x] Responses above 8 MiB are identified explicitly as `oversized` while retaining `E_PSI_MALFORMED`; HTML-like and invalid-JSON classes follow the stated precedence.
+- [x] Status is evaluated before body classification: a 500 response with a body larger than 8 MiB still retries and never reports `oversized`, preserving the frozen 429/500-only retry policy.
+- [x] An advancing-clock test asserts a known non-zero elapsed duration (not the zero-only `fixedClock`).
+- [x] Diagnostics/progress are stderr-only and limited to the allowlisted `Event` fields; no key, full URL, host, query value, body, or body excerpt is emitted.
+- [x] A nil observer emits nothing and preserves existing behavior.
+- [x] A CLI regression test with a nil `Deps.Clock` completes without panic and emits exactly one `psi.attempt.start` and exactly one `psi.attempt.end` event per attempt — two events total for a single attempt (proving `psi.withDefaults` defaults `Clock`).
+- [x] JSON stdout purity, fatal-error stdout emptiness, and existing report/schema contracts are verified.
+- [x] Focused and full Go tests plus `go vet` pass; `gofmt -l` is empty.
+- [x] Only the four target files are changed; the parent `index.md` and all historical phase plans are untouched.
+- [x] No live authenticated request, key-file read, commit, or push was performed.
