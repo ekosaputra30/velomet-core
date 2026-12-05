@@ -1,5 +1,7 @@
 package contract
 
+import "encoding/json"
+
 type RawPSIResponse struct {
 	LighthouseResult        RawLighthouseResult   `json:"lighthouseResult"`
 	LoadingExperience       *RawLoadingExperience `json:"loadingExperience"`
@@ -37,10 +39,24 @@ type RawAudit struct {
 }
 
 type RawAuditDetails struct {
-	Type                string         `json:"type"`
-	Items               []RawAuditItem `json:"items"`
-	OverallSavingsMs    float64        `json:"overallSavingsMs"`
-	OverallSavingsBytes float64        `json:"overallSavingsBytes"`
+	Type                string        `json:"type"`
+	Items               RawAuditItems `json:"items"`
+	OverallSavingsMs    float64       `json:"overallSavingsMs"`
+	OverallSavingsBytes float64       `json:"overallSavingsBytes"`
+}
+
+// RawAuditItems decodes audit items from either a JSON array or an object.
+// Lighthouse emits checklist audits with items keyed by row name; those
+// non-array shapes yield an empty slice instead of failing the whole response.
+type RawAuditItems []RawAuditItem
+
+// UnmarshalJSON accepts array-shaped items and treats any other shape as empty.
+func (r *RawAuditItems) UnmarshalJSON(b []byte) error {
+	if len(b) == 0 || b[0] != '[' {
+		*r = nil
+		return nil
+	}
+	return json.Unmarshal(b, (*[]RawAuditItem)(r))
 }
 
 type RawAuditItem struct {

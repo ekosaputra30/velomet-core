@@ -66,7 +66,10 @@ func (p *prettyWriter) line(s string) {
 	s = sanitizeASCII(s)
 	for len(s) > prettyWidth {
 		cut := strings.LastIndexByte(s[:prettyWidth], ' ')
-		if cut <= 0 {
+		// A break at or inside the two-space continuation indent would emit
+		// only the indent and rebuild s unchanged. Hard-cut instead so every
+		// iteration consumes at least prettyWidth-2 bytes.
+		if cut <= 2 {
 			cut = prettyWidth
 		}
 		p.raw(s[:cut])

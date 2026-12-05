@@ -139,6 +139,56 @@ func TestRawPSIResponseUnmarshal(t *testing.T) {
 	}
 }
 
+func TestRawAuditItemsToleratesObjectShape(t *testing.T) {
+	cases := []struct {
+		name    string
+		details string
+		want    int
+		wantURL string
+	}{
+		{
+			name:    "checklist object",
+			details: `{"type":"checklist","items":{"avoid-redirects":{"label":"Avoid multiple page redirects","value":"0"}}}`,
+			want:    0,
+		},
+		{
+			name:    "array preserved",
+			details: `{"type":"opportunity","items":[{"url":"https://example.com/app.css"}]}`,
+			want:    1,
+			wantURL: "https://example.com/app.css",
+		},
+		{
+			name:    "null items",
+			details: `{"type":"checklist","items":null}`,
+			want:    0,
+		},
+		{
+			name:    "absent items",
+			details: `{"type":"checklist"}`,
+			want:    0,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			payload := `{"lighthouseResult":{"audits":{"document-latency-insight":{"id":"document-latency-insight","details":` + tc.details + `}}}}`
+			var raw RawPSIResponse
+			if err := json.Unmarshal([]byte(payload), &raw); err != nil {
+				t.Fatalf("failed to unmarshal RawPSIResponse: %v", err)
+			}
+			details := raw.LighthouseResult.Audits["document-latency-insight"].Details
+			if details == nil {
+				t.Fatal("expected details to be decoded")
+			}
+			if got := len(details.Items); got != tc.want {
+				t.Fatalf("expected %d items, got %d", tc.want, got)
+			}
+			if tc.wantURL != "" && (details.Items[0].URL == nil || *details.Items[0].URL != tc.wantURL) {
+				t.Fatalf("expected item url %q, got %+v", tc.wantURL, details.Items[0])
+			}
+		})
+	}
+}
+
 func TestProbeDataAndSignals(t *testing.T) {
 	pd := ProbeData{
 		HTTPStatus:   200,
