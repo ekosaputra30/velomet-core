@@ -36,6 +36,12 @@ anywhere on your `PATH`.
 
 ## Usage
 
+`velomet analyze <url>` turns one public URL into one report. Full flag table,
+worked examples, error codes and troubleshooting live in the
+**[CLI reference](docs/CLI-REFERENCE.md)**.
+
+See [docs/CLI-REFERENCE.md](docs/CLI-REFERENCE.md) for the full command reference.
+
 ```text
 velomet analyze <url> [flags]
 velomet version
@@ -68,6 +74,24 @@ velomet analyze https://example.com --preset wordpress --format pretty
 # Markdown report with full fix recipes
 velomet analyze https://example.com --format md > report.md
 ```
+
+### Progress on stderr
+
+Every run writes progress and per-attempt PSI diagnostics to stderr, so stdout
+stays report-only. A successful run looks like:
+
+```text
+velomet: analyzing (strategy=mobile)
+velomet: psi attempt 1/3 start
+velomet: psi attempt 1/3 status=200 type=application/json length=unknown bytes=1015123 elapsed=30.4s outcome=ok
+velomet: analysis complete (recommendations=3, warnings=1)
+```
+
+The `outcome` label is one of `ok`, `oversized`, `html_like`, `invalid_json`,
+`http_error`, `retry` or `read_error`. Diagnostics never contain the API key,
+the target URL, or any response body. See
+[Progress and PSI diagnostics](docs/CLI-REFERENCE.md#progress-and-psi-diagnostics)
+for what each field and outcome means.
 
 ### BYOK precedence
 
