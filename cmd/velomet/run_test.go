@@ -389,3 +389,89 @@ func TestFieldDataWarningReachesStderr(t *testing.T) {
 		t.Fatalf("stderr = %q, want %q", stderr, want)
 	}
 }
+
+func TestProgressOnStderrSuccess(t *testing.T) {
+	code, stdout, stderr := runCLI(t, []string{"https://example.com", "--format", "json"}, fakeClient(200, psiOKJSON))
+	if code != 0 {
+		t.Fatalf("exit = %d, want 0; stderr=%q", code, stderr)
+	}
+	var report contract.EngineReport
+	if err := json.Unmarshal([]byte(stdout), &report); err != nil {
+		t.Fatalf("stdout is not the report: %v\n%s", err, stdout)
+	}
+	wants := []string{
+		"velomet: analyzing (strategy=mobile)",
+		"velomet: psi attempt 1/3 start",
+		"velomet: psi attempt 1/3 status=200",
+		"outcome=ok",
+		"velomet: analysis complete (recommendations=",
+		"warnings=",
+	}
+	for _, want := range wants {
+		if !strings.Contains(stderr, want) {
+			t.Errorf("stderr = %q, want progress fragment %q", stderr, want)
+		}
+	}
+	if strings.Contains(stdout, "velomet:") {
+		t.Errorf("stdout carries progress noise:\n%s", stdout)
+	}
+}
+
+func TestProgressOnStderrMalformed(t *testing.T) {
+	code, stdout, stderr := runCLI(t, []string{"https://example.com", "--format", "json"}, fakeClient(200, "not-json"))
+	if code != 2 {
+		t.Fatalf("exit = %d, want 2; stderr=%q", code, stderr)
+	}
+	if stdout != "" {
+		t.Errorf("stdout = %q, want empty on fatal error", stdout)
+	}
+	wants := []string{
+		"velomet: psi attempt 1/3 start",
+		"velomet: psi attempt 1/3 status=200",
+		"outcome=invalid_json",
+		contract.CodePSIMalformed,
+	}
+	for _, want := range wants {
+		if !strings.Contains(stderr, want) {
+			t.Errorf("stderr = %q, want attempt diagnostic %q", stderr, want)
+		}
+	}
+}
+
+func TestNilClockEmitsAttemptEvents(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := run([]string{"https://example.com", "--format", "json"}, &stdout, &stderr,
+		Deps{HTTPClient: fakeClient(200, psiOKJSON)})
+	if code != 0 {
+		t.Fatalf("exit = %d, want 0; stderr=%q", code, stderr)
+	}
+	if got := strings.Count(stderr.String(), "psi attempt 1/3 start"); got != 1 {
+		t.Errorf("start events = %d, want 1; stderr=%q", got, stderr.String())
+	}
+	if got := strings.Count(stderr.String(), "psi attempt 1/3 status="); got != 1 {
+		t.Errorf("end events = %d, want 1; stderr=%q", got, stderr.String())
+	}
+}
+
+func TestProgressRedactsSentinels(t *testing.T) {
+	const querySentinel = "SENTINEL_QUERY_DO_NOT_LEAK"
+	const bodySentinel = "SENTINEL_BODY_DO_NOT_LEAK"
+	target := "https://example.com/path?token=" + querySentinel
+	code, stdout, stderr := runCLI(t, []string{
+		target, "--format", "json", "--api-key", sentinelKey,
+	}, fakeClient(200, bodySentinel+" not-json"))
+	if code != 2 {
+		t.Fatalf("exit = %d, want 2; stderr=%q", code, stderr)
+	}
+	if !strings.Contains(stderr, "velomet: psi attempt 1/3 status=") {
+		t.Fatalf("stderr = %q, want attempt diagnostics present", stderr)
+	}
+	for _, sentinel := range []string{sentinelKey, querySentinel, bodySentinel, "example.com"} {
+		if strings.Contains(stdout, sentinel) {
+			t.Errorf("stdout leaked %q: %s", sentinel, stdout)
+		}
+		if strings.Contains(stderr, sentinel) {
+			t.Errorf("stderr leaked %q: %s", sentinel, stderr)
+		}
+	}
+}
