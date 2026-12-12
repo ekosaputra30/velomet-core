@@ -69,16 +69,16 @@ func resolveTiers(in Input) ([]contract.Recommendation, []string) {
 	seenID := map[string]bool{}
 	for _, detected := range stacks {
 		preset, presetOK := presetForStack(in, detected.ID)
-		versionOK := presetOK && preset.AppliesToVersion(versionLabel(detected.Version))
-		if presetOK && !versionOK {
-			warnings = append(warnings, versionWarning(detected, preset))
+		verdict := preset.VersionVerdict(versionLabel(detected.Version))
+		if presetOK && verdict != packs.VersionSatisfied {
+			warnings = append(warnings, versionWarning(detected, preset, verdict))
 		}
 		for _, audit := range in.Audits {
 			key := detected.ID + "\x00" + audit.ID
 			if !isOffending(audit) || seen[key] {
 				continue
 			}
-			rec, ok := resolveOne(detected, audit, preset, versionOK)
+			rec, ok := resolveOne(detected, audit, preset, verdict)
 			if !ok {
 				continue
 			}
@@ -97,11 +97,11 @@ func resolveTiers(in Input) ([]contract.Recommendation, []string) {
 }
 
 func resolveOne(detected contract.DetectedStack, audit contract.Audit,
-	preset *packs.Preset, versionOK bool) (contract.Recommendation, bool) {
+	preset *packs.Preset, verdict packs.VersionState) (contract.Recommendation, bool) {
 	if detected.ID == genericStackID {
 		return fromFallback(audit)
 	}
-	if versionOK {
+	if verdict != packs.VersionRejected {
 		if rec, ok := fromPreset(detected, audit, preset); ok {
 			return rec, true
 		}
@@ -201,7 +201,12 @@ func presetForStack(in Input, stackID string) (*packs.Preset, bool) {
 	return preset, err == nil
 }
 
-func versionWarning(detected contract.DetectedStack, preset *packs.Preset) string {
+func versionWarning(detected contract.DetectedStack, preset *packs.Preset, verdict packs.VersionState) string {
+	if verdict == packs.VersionUnknown {
+		return fmt.Sprintf(
+			"version matrix: %s version unknown; preset applied as best-effort (range %q)",
+			detected.ID, preset.AppliesTo)
+	}
 	return fmt.Sprintf(
 		"version matrix: %s version %s does not satisfy preset range %q; using stack pack fallback",
 		detected.ID, versionLabel(detected.Version), preset.AppliesTo)

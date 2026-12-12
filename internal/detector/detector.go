@@ -73,7 +73,9 @@ var presetCatalog = map[string]struct{ Name, Category string }{
 }
 
 // applyPreset adds or upgrades a manual override entry at confidence 1.00.
-// Other detections are retained (phase-03 §2).
+// Other detections are retained (phase-03 §2). It never fabricates a version:
+// an existing candidate keeps its probe-derived version, a new manual candidate
+// keeps Version == nil, which is legal (absent version is not disqualifying).
 func applyPreset(acc map[string]*candidate, id string) {
 	evidence := "--preset " + id
 	if entry, ok := acc[id]; ok {
@@ -92,6 +94,7 @@ func applyPreset(acc map[string]*candidate, id string) {
 		Category:   category,
 		Source:     "manual_override",
 		Confidence: contract.ConfidencePresetOverride,
+		Version:    nil, // absence is deliberate; never invent a version from the preset ID
 		Evidence:   []string{evidence},
 	}
 }

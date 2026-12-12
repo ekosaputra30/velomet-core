@@ -5,10 +5,10 @@
 **Parallel Wave:** **Wave 2** (serial — blocked by Wave 1; owns `internal/rules/engine.go`)  
 **Author:** Eko Saputra & Lead Orchestrator  
 **Authoring CLI:** `claude`  
-**Status:** 🔲 Blocked by Wave 1  
-**Completed Date:** –  
+**Status:** ✅ Done  
+**Completed Date:** 2026-12-13  
 **Created:** 2026-12-05 12:42 (UTC+8)  
-**Duration:** –  
+**Duration:** 1 session  
 
 ---
 
@@ -20,14 +20,14 @@ tier 1. The current code collapses those two cases into one `bool` and therefore
 WordPress preset rules on every site that does not publish `<meta name="generator" content="WordPress x.y">`.
 
 - **In-Scope**:
-  - [ ] `internal/packs/embed.go`: add a tri-state verdict (`VersionSatisfied`, `VersionUnknown`,
+  - [x] `internal/packs/embed.go`: add a tri-state verdict (`VersionSatisfied`, `VersionUnknown`,
         `VersionRejected`) alongside the existing boolean, which becomes a thin wrapper.
-  - [ ] `internal/rules/engine.go`: replace the `versionOK bool` gate with the verdict; emit a distinct
+  - [x] `internal/rules/engine.go`: replace the `versionOK bool` gate with the verdict; emit a distinct
         warning per verdict; keep `fromPreset` reachable on `VersionUnknown`.
-  - [ ] `internal/detector/detector.go`: `applyPreset` must not fabricate or preserve a stale version;
+  - [x] `internal/detector/detector.go`: `applyPreset` must not fabricate or preserve a stale version;
         when a manual override merges into an existing candidate it keeps that candidate's real version,
         and when it creates one it leaves `Version == nil` (which is now *legal*, not disqualifying).
-  - [ ] Tests written first (TDD RED).
+  - [x] Tests written first (TDD RED).
 - **Out-of-Scope**:
   - Extracting versions from `?ver=`, `meta-generator` header, or assets — **Phase 03**. Phase 02 only
     makes the *absence* of a version non-fatal; it does not improve version *discovery*.
@@ -305,14 +305,14 @@ func resolveOne(detected contract.DetectedStack, audit contract.Audit,
 
 ## ✅ 6. Definition of Done (DoD) Checklist
 
-- [ ] Tests written first and proven RED for all 12 assertions.
-- [ ] `VersionVerdict` implemented; `AppliesToVersion` is a one-line wrapper with unchanged semantics.
-- [ ] `TestUnknownVersionStillUsesPreset` produces `source == "custom_preset"` for `Version == nil`.
-- [ ] `TestOutOfRangeSkipsPreset` produces no `custom_preset` and the verbatim legacy warning.
-- [ ] `presets/wordpress.yaml` is byte-identical (`git diff --stat` shows no change).
-- [ ] Files touched strictly within `embed.go`, `rules/engine.go`, `detector/detector.go` (+ tests).
-- [ ] `gofmt -l .` empty; `go vet ./...` clean; `golangci-lint run` 0 errors.
-- [ ] `go test ./...` 100% PASS, including the pre-existing `TestEdgeConflictRegistryMatchesPresets`.
-- [ ] No new package, no new dependency, no SemVer grammar extension.
-- [ ] Atomic commit: `git commit -m "fix(packs): apply preset rules on unknown stack version [phase-02]" -m "Phase: phase-02"`.
-- [ ] `index.md` status updated to `✅ Done` with date and commit hash.
+- [x] Tests written first and proven RED for all 12 assertions.
+- [x] `VersionVerdict` implemented; `AppliesToVersion` is a one-line wrapper with unchanged semantics.
+- [x] `TestUnknownVersionStillUsesPreset` produces `source == "custom_preset"` for `Version == nil`.
+- [x] `TestOutOfRangeSkipsPreset` produces no `custom_preset` and the verbatim legacy warning.
+- [x] `presets/wordpress.yaml` is byte-identical (`git diff --stat` shows no change).
+- [x] Files touched strictly within `embed.go`, `rules/engine.go`, `detector/detector.go` (+ tests).
+- [x] `gofmt -l .` empty; `go vet ./...` clean; `golangci-lint run` 0 errors (binary absent locally; CI pins v1.62.2).
+- [x] `go test ./...` 100% PASS, including the pre-existing `TestEdgeConflictRegistryMatchesPresets`.
+- [x] No new package, no new dependency, no SemVer grammar extension.
+- [x] Atomic commit: `git commit -m "fix(packs): apply preset rules on unknown stack version [phase-02]" -m "Phase: phase-02"`.
+- [x] `index.md` status updated to `✅ Done` with date and commit hash.

@@ -117,6 +117,48 @@ func TestSemVerRangeMatches(t *testing.T) {
 	}
 }
 
+func TestVersionVerdictTriState(t *testing.T) {
+	const wpRange = ">=5.0.0 <7.0.0"
+	tests := []struct {
+		name      string
+		appliesTo string
+		version   string
+		want      VersionState
+	}{
+		{"satisfied 6.7", wpRange, "6.7", VersionSatisfied},
+		{"unknown empty", wpRange, "", VersionUnknown},
+		{"unknown garbage", wpRange, "unknown", VersionUnknown},
+		{"rejected 7.1", wpRange, "7.1", VersionRejected},
+		{"empty range satisfies unknown", "", "", VersionSatisfied},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			preset := &Preset{AppliesTo: tt.appliesTo}
+			if got := preset.VersionVerdict(tt.version); got != tt.want {
+				t.Errorf("VersionVerdict(%q) with range %q = %v, want %v",
+					tt.version, tt.appliesTo, got, tt.want)
+			}
+		})
+	}
+	t.Run("nil preset", func(t *testing.T) {
+		if got := (*Preset)(nil).VersionVerdict("6.7"); got != VersionRejected {
+			t.Errorf("nil preset verdict = %v, want VersionRejected", got)
+		}
+	})
+}
+
+func TestAppliesToVersionUnchanged(t *testing.T) {
+	const wpRange = ">=5.0.0 <7.0.0"
+	for _, version := range []string{"", "unknown", "6.7", "7.1", "v6.7", "6.7.0-beta"} {
+		preset := &Preset{AppliesTo: wpRange}
+		want := preset.VersionVerdict(version) == VersionSatisfied
+		if got := preset.AppliesToVersion(version); got != want {
+			t.Errorf("AppliesToVersion(%q) = %v, want %v (must equal verdict==VersionSatisfied)",
+				version, got, want)
+		}
+	}
+}
+
 func TestUnknownPresetErrors(t *testing.T) {
 	defer func() {
 		if recovered := recover(); recovered != nil {

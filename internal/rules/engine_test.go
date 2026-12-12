@@ -422,17 +422,75 @@ func TestGenericStackDetectedUsesFallback(t *testing.T) {
 	}
 }
 
-func TestMissingVersionSkipsTierOne(t *testing.T) {
+func TestUnknownVersionStillUsesPreset(t *testing.T) {
+	recs, warnings := Evaluate(Input{
+		Stacks: []contract.DetectedStack{{
+			ID: "wordpress", Name: "WordPress", Category: "cms",
+			Confidence: 1, Source: "test", Version: nil,
+		}},
+		Audits: []contract.Audit{auditWith("unused-css-rules", 0.5,
+			auditItem("https://example.com/wp-content/plugins/woo/style.css", 4200, nil))},
+	})
+	if len(recs) != 1 {
+		t.Fatalf("got %d recommendations, want 1: %+v", len(recs), recs)
+	}
+	rec := recs[0]
+	if rec.Source != sourceCustomPreset {
+		t.Errorf("source = %q, want %q for an unknown version", rec.Source, sourceCustomPreset)
+	}
+	if rec.ID != "wp-split-plugin-css" {
+		t.Errorf("id = %q, want wp-split-plugin-css", rec.ID)
+	}
+	if len(warnings) != 1 || !strings.Contains(warnings[0], "version unknown; preset applied as best-effort") {
+		t.Errorf("warnings = %v, want one best-effort version warning", warnings)
+	}
+}
+
+func TestEmptyVersionUsesPreset(t *testing.T) {
 	recs, warnings := Evaluate(Input{
 		Stacks: []contract.DetectedStack{stack("wordpress", "")},
 		Audits: []contract.Audit{auditWith("render-blocking-resources", 0.5,
 			auditItem("https://example.com/wp-content/themes/x/style.css", 1000, nil))},
 	})
-	if len(recs) != 1 || recs[0].Source != sourceStackPack {
-		t.Fatalf("missing version must fall through to the stack pack, got %+v", recs)
+	if len(recs) != 1 || recs[0].Source != sourceCustomPreset {
+		t.Fatalf("empty version must still use tier 1, got %+v", recs)
 	}
-	if len(warnings) != 1 || !strings.Contains(warnings[0], "unknown") {
-		t.Errorf("warnings = %v, want one warning naming the unknown version", warnings)
+	if len(warnings) != 1 || !strings.Contains(warnings[0], "version unknown") {
+		t.Errorf("warnings = %v, want one unknown-version warning", warnings)
+	}
+}
+
+func TestOutOfRangeSkipsPreset(t *testing.T) {
+	recs, warnings := Evaluate(Input{
+		Stacks: []contract.DetectedStack{stack("wordpress", "7.1")},
+		Audits: []contract.Audit{auditWith("unused-javascript", 0.4,
+			auditItem("https://example.com/wp-content/plugins/woo/app.js", 6000, nil))},
+	})
+	if len(recs) != 1 {
+		t.Fatalf("got %d recommendations, want 1: %+v", len(recs), recs)
+	}
+	if recs[0].Source == sourceCustomPreset {
+		t.Fatal("out-of-range version must skip tier 1")
+	}
+	if recs[0].Source != sourceStackPack {
+		t.Errorf("source = %q, want %q", recs[0].Source, sourceStackPack)
+	}
+	if len(warnings) != 1 || !strings.Contains(warnings[0], "does not satisfy preset range") {
+		t.Errorf("warnings = %v, want one legacy rejection warning", warnings)
+	}
+}
+
+func TestSatisfiedVersionNoWarning(t *testing.T) {
+	recs, warnings := Evaluate(Input{
+		Stacks: []contract.DetectedStack{stack("wordpress", "6.7")},
+		Audits: []contract.Audit{auditWith("render-blocking-resources", 0.5,
+			auditItem("https://example.com/wp-content/themes/storefront/style.css", 4200, nil))},
+	})
+	if len(recs) != 1 || recs[0].Source != sourceCustomPreset {
+		t.Fatalf("satisfied version must use tier 1, got %+v", recs)
+	}
+	if len(warnings) != 0 {
+		t.Errorf("warnings = %v, want none for a satisfied version", warnings)
 	}
 }
 

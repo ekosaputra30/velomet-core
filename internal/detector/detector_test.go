@@ -207,6 +207,44 @@ func TestDetectorPopulatesVersion(t *testing.T) {
 
 func strPtr(value string) *string { return &value }
 
+// TestManualPresetKeepsNilVersion pins defect A's detector half: a manual
+// --preset override fabricates no version. A nil version is legal and must not
+// disqualify the stack from tier-1 preset rules.
+func TestManualPresetKeepsNilVersion(t *testing.T) {
+	got := Detect(Input{Probe: &contract.ProbeData{}, PresetID: "wordpress"})
+	if len(got) != 1 {
+		t.Fatalf("detected %d stacks, want 1: %+v", len(got), got)
+	}
+	wordpress := got[0]
+	if wordpress.ID != "wordpress" {
+		t.Fatalf("stack ID = %q, want wordpress", wordpress.ID)
+	}
+	if wordpress.Version != nil {
+		t.Fatalf("manual preset fabricated version %q, want nil", *wordpress.Version)
+	}
+	if wordpress.Confidence != contract.ConfidencePresetOverride {
+		t.Errorf("confidence = %v, want %v", wordpress.Confidence, contract.ConfidencePresetOverride)
+	}
+}
+
+// TestPresetOverridePreservesDetectedVersion pins the merge half: applying
+// --preset to an already-detected stack upgrades confidence but never clears or
+// rewrites the real version the probe revealed.
+func TestPresetOverridePreservesDetectedVersion(t *testing.T) {
+	probe := &contract.ProbeData{HTMLSnippet: `<meta name="generator" content="WordPress 6.7">`}
+	got := Detect(Input{Probe: probe, PresetID: "wordpress"})
+	wordpress, ok := findStack(got, "wordpress")
+	if !ok {
+		t.Fatal("wordpress not detected")
+	}
+	if wordpress.Version == nil {
+		t.Fatal("version = nil, want 6.7 preserved through the preset merge")
+	}
+	if *wordpress.Version != "6.7" {
+		t.Fatalf("version = %q, want 6.7", *wordpress.Version)
+	}
+}
+
 func TestPresetOverride(t *testing.T) {
 	fixture := loadCase(t, "wordpress")
 	got := Detect(Input{Probe: fixture.Probe, PSI: fixture.PSI, PresetID: "nextjs"})

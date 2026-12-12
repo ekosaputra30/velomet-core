@@ -150,28 +150,45 @@ func loadStackPacks() (map[string]map[string]StackPackAudit, error) {
 // semver is a parsed MAJOR.MINOR.PATCH version with zero-padded missing parts.
 type semver [3]int
 
-// AppliesToVersion reports whether version satisfies the preset's SemVer range.
+// VersionState is the tri-state outcome of checking a detected version against
+// a preset's appliesTo range. VersionRejected is the zero value deliberately:
+// a nil or accidentally-zero Preset must never silently unlock tier 1.
+type VersionState int
+
+const (
+	VersionRejected  VersionState = iota // parsed and outside the range
+	VersionSatisfied                     // parsed and inside the range
+	VersionUnknown                       // absent, empty, or unparseable
+)
+
+// VersionVerdict classifies version against the preset's appliesTo range.
 // The supported subset is what the presets actually use: space-separated
 // conjunctions of >=, <=, >, < and = (e.g. ">=5.0.0 <7.0.0"). An empty range
-// matches any version. Unsupported or malformed input returns false.
-func (p *Preset) AppliesToVersion(version string) bool {
+// satisfies every version, including an unknown one.
+func (p *Preset) VersionVerdict(version string) VersionState {
 	if p == nil {
-		return false
+		return VersionRejected
 	}
 	rangeSpec := strings.TrimSpace(p.AppliesTo)
 	if rangeSpec == "" {
-		return true
+		return VersionSatisfied
 	}
 	target, ok := parseSemVer(version)
 	if !ok {
-		return false
+		return VersionUnknown
 	}
 	for _, token := range strings.Fields(rangeSpec) {
 		if !tokenMatches(token, target) {
-			return false
+			return VersionRejected
 		}
 	}
-	return true
+	return VersionSatisfied
+}
+
+// AppliesToVersion reports whether version satisfies the preset's SemVer range.
+// It is VersionVerdict(version) == VersionSatisfied.
+func (p *Preset) AppliesToVersion(version string) bool {
+	return p.VersionVerdict(version) == VersionSatisfied
 }
 
 func tokenMatches(token string, target semver) bool {
