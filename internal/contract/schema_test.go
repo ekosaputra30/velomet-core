@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"os"
 	"testing"
+
+	"github.com/santhosh-tekuri/jsonschema/v6"
 )
 
 // canonicalSchemaPath is the repo-root source of truth. schema.go embeds a
@@ -28,6 +30,35 @@ func TestSchemaMirrorMatchesCanonical(t *testing.T) {
 	if !bytes.Equal(mirror, canonical) {
 		t.Fatalf("embedded schema drift: internal/contract/engine-report.v1.schema.json is not byte-identical to schemas/engine-report.v1.schema.json\n" +
 			"fix: cp schemas/engine-report.v1.schema.json internal/contract/")
+	}
+}
+
+// TestReferenceReportMatchesSchema validates the frozen reference golden against
+// the unchanged canonical schema (1.0.0), proving no shape drift crept in.
+func TestReferenceReportMatchesSchema(t *testing.T) {
+	report, err := os.ReadFile("../../internal/formatter/testdata/report_reference.golden.json")
+	if err != nil {
+		t.Fatalf("read reference report: %v", err)
+	}
+
+	doc, err := jsonschema.UnmarshalJSON(bytes.NewReader(SchemaJSON()))
+	if err != nil {
+		t.Fatalf("unmarshal schema: %v", err)
+	}
+	compiler := jsonschema.NewCompiler()
+	if err := compiler.AddResource("schema.json", doc); err != nil {
+		t.Fatalf("add schema resource: %v", err)
+	}
+	schema, err := compiler.Compile("schema.json")
+	if err != nil {
+		t.Fatalf("compile schema: %v", err)
+	}
+	instance, err := jsonschema.UnmarshalJSON(bytes.NewReader(report))
+	if err != nil {
+		t.Fatalf("unmarshal report: %v", err)
+	}
+	if err := schema.Validate(instance); err != nil {
+		t.Fatalf("reference report violates engine-report.v1 schema: %v\n%s", err, report)
 	}
 }
 

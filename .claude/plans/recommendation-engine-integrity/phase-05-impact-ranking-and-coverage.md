@@ -19,15 +19,15 @@ Close defects **E** (impact measures an audit-local ratio, so 200 KB ranks below
 file. This phase changes **no weights, no thresholds, no catalogue size**.
 
 - **In-Scope**:
-  - [ ] `internal/rules/engine.go`: page-weight denominator; metric-savings term; metric-audit
+  - [x] `internal/rules/engine.go`: page-weight denominator; metric-savings term; metric-audit
         synthesis path; explicit warning for any audit that still yields nothing; display-mode gate.
-  - [ ] `internal/contract/constants.go`: `ComputeImpactScore` documentation plus one new constant
+  - [x] `internal/contract/constants.go`: `ComputeImpactScore` documentation plus one new constant
         (`impactPageWeightFloorBytes`) — **the 40/40/20 weights stay exactly as they are**.
-  - [ ] `internal/normalizer/normalizer.go`: top-N selection orders by *effective* bytes
+  - [x] `internal/normalizer/normalizer.go`: top-N selection orders by *effective* bytes
         (`wastedBytes` else `totalBytes`) so `total-byte-weight` items survive on size.
-  - [ ] `internal/packs/stack-packs.json`: **only if** the existing metric entry needs its
+  - [x] `internal/packs/stack-packs.json`: **only if** the existing metric entry needs its
         `largest-contentful-paint` key reused; no new keys are authored beyond what already exists.
-  - [ ] Tests written first (TDD RED).
+  - [x] Tests written first (TDD RED).
 - **Out-of-Scope**:
   - **Authoring ~20 new recommendation templates.** This is the founder's explicit prohibition. The
     fix is one synthesis path that composes a recommendation from the audit's own `Title`,

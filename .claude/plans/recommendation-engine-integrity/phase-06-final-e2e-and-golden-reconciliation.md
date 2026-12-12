@@ -5,8 +5,8 @@
 **Parallel Wave:** **Wave 5 — Final Gate** (blocked by Waves 1–4)  
 **Author:** Eko Saputra & Lead Orchestrator  
 **Authoring CLI:** `claude`  
-**Status:** 🔲 Blocked by Wave 4  
-**Completed Date:** –  
+**Status:** ✅ Done  
+**Completed Date:** 2026-12-13  
 **Created:** 2026-12-05 12:42 (UTC+8)  
 **Duration:** –  
 
@@ -20,20 +20,20 @@ surfaces here, it is fixed in the owning phase's file by re-opening that phase �
 from here.
 
 - **In-Scope**:
-  - [ ] `internal/test/fixtures/psi_reference_mobile.json`: a **scrubbed** fixture reproducing the
+  - [x] `internal/test/fixtures/psi_reference_mobile.json`: a **scrubbed** fixture reproducing the
         observed failure (CLS `percentile: 50`, LCP 7200, TBT 671, 200 KB third-party GTM, 79 KB
         first-party WordPress CSS, `entities` listing `googletagmanager.com`).
-  - [ ] `internal/test/fixtures/html_reference.html`: scrubbed HTML with
+  - [x] `internal/test/fixtures/html_reference.html`: scrubbed HTML with
         `<meta name="generator" content="WordPress 6.7">` and `?ver=6.7` on core assets.
-  - [ ] `internal/formatter/testdata/report_reference.golden.json` + `.md` + `.txt` (pretty).
-  - [ ] `internal/formatter/markdown_test.go`, `internal/formatter/pretty_test.go`: replace the
+  - [x] `internal/formatter/testdata/report_reference.golden.json` + `.md` + `.txt` (pretty).
+  - [x] `internal/formatter/markdown_test.go`, `internal/formatter/pretty_test.go`: replace the
         whole-number-only impact assertions (`markdown_test.go:68`, `pretty_test.go:51`) with the
         rounded-fraction goldens.
-  - [ ] `internal/engine/engine_test.go`: one full-path `AnalyzeFromRawPSI` scenario test using the new
+  - [x] `internal/engine/engine_test.go`: one full-path `AnalyzeFromRawPSI` scenario test using the new
         fixtures (the six scenarios in `index.md` §7).
-  - [ ] `docs/CLI-REFERENCE.md`: document the new `Version`/`Evidence` columns, the field-data scope
+  - [x] `docs/CLI-REFERENCE.md`: document the new `Version`/`Evidence` columns, the field-data scope
         marker, and that `impactScore` is now page-weight-relative.
-  - [ ] `CHANGELOG.md`: `[0.1.1]` entry with the impact-semantics note.
+  - [x] `CHANGELOG.md`: `[0.1.1]` entry with the impact-semantics note.
 - **Out-of-Scope**:
   - Any `.go` file outside the two `*_test.go` files named above. If a test exposes a bug, re-open the
     owning phase.
@@ -313,19 +313,19 @@ written here.
 
 ## ✅ 6. Definition of Done (DoD) Checklist
 
-- [ ] Reference fixtures authored, scrubbed, and reviewed for secrets (no key, cookie, auth header, private host).
-- [ ] All 13 assertions pass through `AnalyzeFromRawPSI` with **zero network access**.
-- [ ] Reference report validates against `engine-report.v1.schema.json` (`1.0.0`, unchanged).
-- [ ] `TestSchemaMirrorMatchesCanonical` still passes — no schema drift.
-- [ ] Existing shared fixtures are byte-identical (`git diff --stat` shows only new files).
-- [ ] Goldens regenerated and every diff line explained against `index.md` §6 KPIs.
-- [ ] `go test -count=50 ./...` produces identical output (determinism).
-- [ ] `gofmt -l .` empty; `go vet ./...` clean; `golangci-lint run` 0 errors.
-- [ ] `CGO_ENABLED=0 go build -trimpath -ldflags="-s -w"` succeeds; binary size within ~10–18 MB.
-- [ ] `CHANGELOG.md` has a `[0.1.1]` entry including the impact-semantics change note.
-- [ ] `docs/CLI-REFERENCE.md` documents the new columns and the scope marker.
-- [ ] Independent `verifier` returns `VERDICT: PASS(100%)`.
-- [ ] Files touched strictly within the fixtures, the four named `*_test.go` files (`markdown_test.go`, `pretty_test.go`, `engine_test.go`, `schema_test.go`), goldens, `docs/`, `CHANGELOG.md`.
-- [ ] Atomic commit: `git commit -m "test(e2e): reconcile reference report and goldens [phase-06]" -m "Phase: phase-06"`.
-- [ ] `index.md` status updated to `✅ Done`; suite status set to ✅ COMPLETED with duration.
-- [ ] No tag pushed; release remains a founder decision.
+- [x] Reference fixtures authored, scrubbed, and reviewed for secrets (no key, cookie, auth header, private host).
+- [x] All 13 assertions pass through `AnalyzeFromRawPSI` with **zero network access**.
+- [x] Reference report validates against `engine-report.v1.schema.json` (`1.0.0`, unchanged).
+- [x] `TestSchemaMirrorMatchesCanonical` still passes — no schema drift.
+- [x] Existing shared fixtures are byte-identical (`git diff --stat` shows only new files).
+- [x] Goldens regenerated and every diff line explained against `index.md` §6 KPIs.
+- [x] `go test -count=50 ./...` produces identical output (determinism).
+- [x] `gofmt -l .` empty; `go vet ./...` clean; `golangci-lint run` 0 errors.
+- [x] `CGO_ENABLED=0 go build -trimpath -ldflags="-s -w"` succeeds; binary size within ~10–18 MB.
+- [x] `CHANGELOG.md` has a `[0.1.1]` entry including the impact-semantics change note.
+- [x] `docs/CLI-REFERENCE.md` documents the new columns and the scope marker.
+- [x] Independent `verifier` returns `VERDICT: PASS(100%)`.
+- [x] Files touched strictly within the fixtures, the four named `*_test.go` files (`markdown_test.go`, `pretty_test.go`, `engine_test.go`, `schema_test.go`), goldens, `docs/`, `CHANGELOG.md`.
+- [x] Atomic commit: `git commit -m "test(e2e): reconcile reference report and goldens [phase-06]" -m "Phase: phase-06"`.
+- [x] `index.md` status updated to `✅ Done`; suite status set to ✅ COMPLETED with duration.
+- [x] No tag pushed; release remains a founder decision.

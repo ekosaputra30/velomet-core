@@ -1,8 +1,13 @@
 package engine
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
+	"io"
+	"net/http"
+	"net/url"
 	"os"
 	"strings"
 	"testing"
@@ -528,6 +533,218 @@ func TestAnalyzeFromRawPSINil(t *testing.T) {
 	_, err := AnalyzeFromRawPSI(context.Background(), nil, nil, fixedOpts(t))
 	if CodeOf(err) != contract.CodePSIMalformed {
 		t.Fatalf("CodeOf(error) = %q, want %q", CodeOf(err), contract.CodePSIMalformed)
+	}
+}
+
+// referenceRaw decodes the frozen reference PSI fixture.
+func referenceRaw(t *testing.T) *contract.RawPSIResponse {
+	t.Helper()
+	data, err := os.ReadFile("../test/fixtures/psi_reference_mobile.json")
+	if err != nil {
+		t.Fatalf("read reference fixture: %v", err)
+	}
+	var raw contract.RawPSIResponse
+	if err := json.Unmarshal(data, &raw); err != nil {
+		t.Fatalf("decode reference fixture: %v", err)
+	}
+	return &raw
+}
+
+// referenceProbe drives the real prober over the reference HTML fixture so the
+// detector sees the same signals a live run would.
+func referenceProbe(t *testing.T, clock contract.Clock) *contract.ProbeData {
+	t.Helper()
+	page, err := os.ReadFile("../test/fixtures/html_reference.html")
+	if err != nil {
+		t.Fatalf("read reference html: %v", err)
+	}
+	client := &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
+		return &http.Response{
+			StatusCode: http.StatusOK,
+			Header:     http.Header{},
+			Body:       io.NopCloser(bytes.NewReader(page)),
+			Request:    &http.Request{URL: &urlURL},
+		}, nil
+	})}
+	probe, err := prober.Probe(context.Background(), "https://example.com/", prober.Options{HTTP: client, Clock: clock})
+	if err != nil {
+		t.Fatalf("probe reference html: %v", err)
+	}
+	return probe
+}
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+var urlURL = url.URL{Scheme: "https", Host: "example.com", Path: "/"}
+
+// referenceOpts pins Auto preset, a fixed clock and the no-network seam.
+func referenceOpts(t *testing.T) Options {
+	t.Helper()
+	return Options{
+		Strategy: "mobile",
+		PresetID: "auto",
+		Clock:    fixedClock{t: time.Date(2026, 12, 5, 4, 0, 0, 0, time.UTC)},
+		PSI:      panicPSI{t: t},
+		Prober:   ProbeFunc(func(context.Context, string, prober.Options) (*contract.ProbeData, error) { return nil, nil }),
+		Timeout:  time.Minute,
+	}
+}
+
+func recsForAudit(recs []contract.Recommendation, auditID string) []contract.Recommendation {
+	out := []contract.Recommendation{}
+	for _, rec := range recs {
+		if rec.AuditID == auditID {
+			out = append(out, rec)
+		}
+	}
+	return out
+}
+
+func containsWarning(warnings []string, substr string) bool {
+	for _, warning := range warnings {
+		if strings.Contains(warning, substr) {
+			return true
+		}
+	}
+	return false
+}
+
+// TestReferenceReportEndToEnd proves Waves 1-4 hold simultaneously on one
+// realistic report: CLS unit conversion, decoded provenance, version+evidence,
+// tier-1 reachability, absolute-bytes ranking, metric-audit coverage and the
+// absence of version-rejection noise.
+func TestReferenceReportEndToEnd(t *testing.T) {
+	opts := referenceOpts(t)
+	clock := opts.Clock
+	report, err := AnalyzeFromRawPSI(context.Background(), referenceRaw(t), referenceProbe(t, clock), opts)
+	if err != nil {
+		t.Fatalf("AnalyzeFromRawPSI() error = %v", err)
+	}
+
+	t.Run("cls_is_unitless", func(t *testing.T) {
+		if report.Metrics.Field.CLS == nil || report.Metrics.Field.CLS.P75 != 0.50 {
+			t.Fatalf("field.cls.p75 = %+v, want 0.50", report.Metrics.Field.CLS)
+		}
+		if report.Metrics.Lab.CLS == nil || *report.Metrics.Lab.CLS != 0.00 {
+			t.Fatalf("lab.cls = %v, want 0.00", report.Metrics.Lab.CLS)
+		}
+	})
+
+	t.Run("version_and_evidence_present", func(t *testing.T) {
+		if len(report.DetectedStacks) == 0 {
+			t.Fatal("detectedStacks is empty")
+		}
+		stack := report.DetectedStacks[0]
+		if stack.Name != "WordPress" {
+			t.Errorf("stack.name = %q, want WordPress", stack.Name)
+		}
+		if stack.Version == nil || *stack.Version != "6.7" {
+			t.Errorf("stack.version = %v, want 6.7", stack.Version)
+		}
+		if len(stack.Evidence) < 1 {
+			t.Errorf("stack.evidence = %v, want at least one entry", stack.Evidence)
+		}
+	})
+
+	t.Run("provenance_decoded", func(t *testing.T) {
+		if report.Meta.FetchedAt != "2026-12-05T04:00:00Z" {
+			t.Errorf("meta.fetchedAt = %q, want 2026-12-05T04:00:00Z", report.Meta.FetchedAt)
+		}
+		if report.Meta.Locale != "en-US" {
+			t.Errorf("meta.locale = %q, want en-US", report.Meta.Locale)
+		}
+		if report.Meta.LighthouseVersion != "12.6.0" {
+			t.Errorf("meta.lighthouseVersion = %q, want 12.6.0", report.Meta.LighthouseVersion)
+		}
+	})
+
+	t.Run("preset_tier_reached", func(t *testing.T) {
+		found := false
+		for _, rec := range report.Recommendations {
+			if rec.Source == "custom_preset" {
+				found = true
+			}
+		}
+		if !found {
+			t.Fatalf("recommendations = %+v, want at least one custom_preset", report.Recommendations)
+		}
+	})
+
+	t.Run("gtm_outranks_css", func(t *testing.T) {
+		third := recsForAudit(report.Recommendations, "total-byte-weight")
+		css := recsForAudit(report.Recommendations, "unused-css-rules")
+		if len(third) == 0 || len(css) == 0 {
+			t.Fatalf("recommendations = %+v, want total-byte-weight and unused-css-rules", report.Recommendations)
+		}
+		var thirdRec, cssRec *contract.Recommendation
+		for i := range report.Recommendations {
+			if report.Recommendations[i].ID == "third-party-wordpress-total-byte-weight" {
+				thirdRec = &report.Recommendations[i]
+			}
+			if report.Recommendations[i].ID == "wp-split-plugin-css" {
+				cssRec = &report.Recommendations[i]
+			}
+		}
+		if thirdRec == nil || cssRec == nil {
+			t.Fatalf("recommendations = %+v, want third-party-wordpress-total-byte-weight and wp-split-plugin-css", report.Recommendations)
+		}
+		if thirdRec.ImpactScore <= cssRec.ImpactScore {
+			t.Errorf("GTM impact %.2f must outrank CSS impact %.2f", thirdRec.ImpactScore, cssRec.ImpactScore)
+		}
+	})
+
+	t.Run("lcp_and_tbt_recommended", func(t *testing.T) {
+		if len(recsForAudit(report.Recommendations, "largest-contentful-paint")) == 0 {
+			t.Errorf("recommendations = %+v, want a largest-contentful-paint entry", report.Recommendations)
+		}
+		if len(recsForAudit(report.Recommendations, "total-blocking-time")) == 0 {
+			t.Errorf("recommendations = %+v, want a total-blocking-time entry", report.Recommendations)
+		}
+	})
+
+	t.Run("no_version_rejection_warning", func(t *testing.T) {
+		if containsWarning(report.Warnings, "does not satisfy preset range") {
+			t.Errorf("warnings = %v, want no version-rejection line", report.Warnings)
+		}
+	})
+
+	t.Run("no_silent_drop", func(t *testing.T) {
+		actionable := 0
+		for _, audit := range report.Audits {
+			if audit.Score != nil && *audit.Score < 1.0 {
+				switch audit.ScoreDisplayMode {
+				case contract.DisplayModeNumeric, contract.DisplayModeMetricSavings, contract.DisplayModeBinary:
+					actionable++
+				}
+			}
+		}
+		noRule := 0
+		for _, warning := range report.Warnings {
+			if strings.Contains(warning, "rules: no rule for audit") {
+				noRule++
+			}
+		}
+		if got := len(report.Recommendations) + noRule; got != actionable {
+			t.Errorf("recs(%d) + no-rule warnings(%d) = %d, want actionable audits %d",
+				len(report.Recommendations), noRule, got, actionable)
+		}
+	})
+}
+
+// TestReferenceLighthouseVersionFromFixture proves the lighthouseVersion is read
+// from the PSI payload, not the hardcoded fallback: 9.9.9 changes through.
+func TestReferenceLighthouseVersionFromFixture(t *testing.T) {
+	raw := referenceRaw(t)
+	raw.LighthouseResult.LighthouseVersion = "9.9.9"
+
+	report, err := AnalyzeFromRawPSI(context.Background(), raw, nil, referenceOpts(t))
+	if err != nil {
+		t.Fatalf("AnalyzeFromRawPSI() error = %v", err)
+	}
+	if report.Meta.LighthouseVersion != "9.9.9" {
+		t.Errorf("meta.lighthouseVersion = %q, want 9.9.9", report.Meta.LighthouseVersion)
 	}
 }
 

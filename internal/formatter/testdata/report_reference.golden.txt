@@ -1,0 +1,60 @@
+VELOMET REPORT
+============================================================================
+url        https://example.com
+final      https://example.com/   http 200
+strategy   mobile   preset auto
+fetched    2026-12-05T04:00:00Z   duration 2.1s
+psi 5.0   lighthouse 12.6.0   schema 1.0.0
+
+DETECTED STACKS
+  stack      version  category  confidence  source     evidence
+  wordpress  6.7      cms       0.95        html_meta  meta generator:
+                                                       WordPress,
+                                                       meta-generator:
+                                                       WordPress 6.7, asset:
+                                                       https://example.com/w
+                                                       p-content/themes/refe
+                                                       rence/style.css?ver=6
+                                                       .7
+
+SCORE
+  performance     55     C
+
+CORE WEB VITALS  (lab, mobile)
+  metric  value   rating
+  FCP     2.0 s   needs work
+  LCP     7.2 s   poor
+  TBT     671 ms  poor
+  CLS     0.50    poor
+  SI      4.2 s   needs work
+  TTI     5.3 s   needs work
+  TTFB    500 ms  good
+
+FIELD DATA  (p75, page)
+  metric  value  category
+  LCP     7.2 s  SLOW
+  CLS     0.50   SLOW
+
+RECOMMENDATIONS  (ranked by impactScore)
+  1  high       impact 60   lh_pack_fallback
+     Improve Largest Contentful Paint
+     fix      3 steps   (full recipe: --format md)
+
+  2  medium     impact 42   lh_pack_fallback
+     Reduce third-party overhead for total-byte-weight
+     sample   https://www.googletagmanager.com/gtm.js   200.0 KB
+     fix      3 steps   (full recipe: --format md)
+
+  3  low        impact 22.9   custom_preset
+     Remove unused plugin CSS from global stylesheets
+     sample   https://example.com/wp-content/plugins/reference/style.css  
+  79.0 KB
+     fix      3 steps   (full recipe: --format md)
+
+WARNINGS
+  - third-party filter: 50% of wasted bytes are third-party; suppressed
+  "wp-reduce-total-bytes" in favour of
+  "third-party-wordpress-total-byte-weight"
+
+RESULT  audit completed, score gate not set (exit 0)
+============================================================================

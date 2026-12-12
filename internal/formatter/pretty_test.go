@@ -3,6 +3,8 @@ package formatter
 import (
 	"bytes"
 	"errors"
+	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -86,6 +88,33 @@ func TestGoldenPretty(t *testing.T) {
 	out := renderPretty(t, wordpressReport())
 	if string(out) != goldenPretty {
 		t.Fatalf("golden mismatch\n--- got ---\n%s\n--- want ---\n%s", out, goldenPretty)
+	}
+}
+
+// TestPrettyGoldenReference freezes the reference report in pretty output,
+// proving the rounded fractions render at one decimal place.
+func TestPrettyGoldenReference(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("testdata", "report_reference.golden.txt"))
+	if err != nil {
+		t.Fatalf("read golden: %v", err)
+	}
+	out := renderPretty(t, referenceReport())
+	if string(out) != string(data) {
+		t.Fatalf("golden mismatch\n--- got ---\n%s\n--- want ---\n%s", out, data)
+	}
+}
+
+// TestPrettyImpactRenderedRoundedGolden proves the two fractional impact scores
+// render as the rounded fractions, matching the markdown path.
+func TestPrettyImpactRenderedRoundedGolden(t *testing.T) {
+	out := string(renderPretty(t, referenceReport()))
+	for _, want := range []string{"impact 42   ", "impact 22.9 "} {
+		if !strings.Contains(out, want) {
+			t.Errorf("pretty output missing %q:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "41.985") {
+		t.Error("pretty output leaked full float precision")
 	}
 }
 

@@ -256,8 +256,10 @@ func assertEdgeGuard(t *testing.T) {
 	recs, warnings := rules.Evaluate(rules.Input{
 		Stacks: []contract.DetectedStack{{ID: "wordpress", Name: "WordPress", Version: strPtr("6.7.0")}},
 		Audits: []contract.Audit{
-			{ID: "render-blocking-resources", Title: "RBR", Score: f64Ptr(0.5), Items: []contract.AuditItem{item}},
-			{ID: "uses-long-cache-ttl", Title: "Cache", Score: f64Ptr(0.5), Items: []contract.AuditItem{item}},
+			{ID: "render-blocking-resources", Title: "RBR", Score: f64Ptr(0.5),
+				ScoreDisplayMode: contract.DisplayModeMetricSavings, Items: []contract.AuditItem{item}},
+			{ID: "uses-long-cache-ttl", Title: "Cache", Score: f64Ptr(0.5),
+				ScoreDisplayMode: contract.DisplayModeMetricSavings, Items: []contract.AuditItem{item}},
 		},
 		Probe: &contract.ProbeData{Headers: map[string]string{"cf-cache-status": "HIT"}},
 	})
@@ -314,12 +316,21 @@ func testNextJSThirdParty(t *testing.T) {
 			}
 		}
 	}
-	if findRec(report.Recommendations, "psi-nextjs-unused-javascript") != nil {
-		t.Fatalf("framework refactor recommendation must be suppressed: %+v", report.Recommendations)
+	// Phase-04 matchItems narrows the custom_preset rec to its own first-party
+	// chunk, so the framework advice survives but carries no third-party URL;
+	// the generic fallback rec (all items) is the one replaced.
+	framework := findRec(report.Recommendations, "nextjs-split-vendor-chunks")
+	if framework == nil {
+		t.Fatalf("recommendations = %+v, want nextjs-split-vendor-chunks", report.Recommendations)
 	}
-	third := findRec(report.Recommendations, "third-party-nextjs-unused-javascript")
+	for _, item := range framework.OffendingItems {
+		if item.URL != nil && strings.Contains(*item.URL, "googletagmanager.com") {
+			t.Fatalf("custom_preset rec carries a third-party URL: %+v", framework.OffendingItems)
+		}
+	}
+	third := findRec(report.Recommendations, "third-party-generic-unused-javascript")
 	if third == nil {
-		t.Fatalf("recommendations = %+v, want third-party-nextjs-unused-javascript", report.Recommendations)
+		t.Fatalf("recommendations = %+v, want third-party-generic-unused-javascript", report.Recommendations)
 	}
 	if report.Recommendations[0].ID != third.ID {
 		t.Fatalf("top recommendation = %+v, want %s with the highest impactScore", report.Recommendations[0], third.ID)
