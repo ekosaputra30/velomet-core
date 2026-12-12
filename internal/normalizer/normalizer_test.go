@@ -492,6 +492,63 @@ func contains(values []string, want string) bool {
 	return false
 }
 
+// TestTopNItemsSortByEffectiveBytes proves total-byte-weight items survive the
+// top-N truncation on size (totalBytes), not on the presence of wastedBytes.
+func TestTopNItemsSortByEffectiveBytes(t *testing.T) {
+	items := make([]contract.RawAuditItem, 0, 12)
+	for i := 0; i < 12; i++ {
+		items = append(items, contract.RawAuditItem{
+			URL: s("https://example.com/asset-" + string(rune('a'+i))), TotalBytes: f64(float64(1000 * (i + 1))),
+		})
+	}
+	out, err := Normalize(Input{PSI: &contract.RawPSIResponse{
+		LighthouseResult: contract.RawLighthouseResult{Audits: map[string]contract.RawAudit{
+			"total-byte-weight": {ID: "total-byte-weight", Details: &contract.RawAuditDetails{Items: items}},
+		}},
+	}})
+	if err != nil {
+		t.Fatalf("Normalize: %v", err)
+	}
+	got := out.Audits[0].Items
+	if len(got) != contract.TopNItems {
+		t.Fatalf("kept %d items, want %d", len(got), contract.TopNItems)
+	}
+	for i, item := range got {
+		want := int64(1000 * (12 - i))
+		if item.TotalBytes == nil || *item.TotalBytes != want {
+			t.Fatalf("item[%d].totalBytes = %v, want %d (largest ten by size)", i, item.TotalBytes, want)
+		}
+	}
+}
+
+// TestTopNStableTieBreak pins the URL then selector tie-break for equal
+// effective bytes.
+func TestTopNStableTieBreak(t *testing.T) {
+	items := []contract.RawAuditItem{
+		{URL: s("https://b.example/x.css"), NodeSelector: s("div#b"), TotalBytes: f64(100)},
+		{URL: s("https://a.example/x.css"), NodeSelector: s("div#z"), TotalBytes: f64(100)},
+		{URL: s("https://a.example/x.css"), NodeSelector: s("div#a"), TotalBytes: f64(100)},
+	}
+	out, err := Normalize(Input{PSI: &contract.RawPSIResponse{
+		LighthouseResult: contract.RawLighthouseResult{Audits: map[string]contract.RawAudit{
+			"total-byte-weight": {ID: "total-byte-weight", Details: &contract.RawAuditDetails{Items: items}},
+		}},
+	}})
+	if err != nil {
+		t.Fatalf("Normalize: %v", err)
+	}
+	got := out.Audits[0].Items
+	if deref(got[0].URL) != "https://a.example/x.css" || deref(got[0].NodeSelector) != "div#a" {
+		t.Fatalf("item[0] = %q/%q, want a.example/div#a", deref(got[0].URL), deref(got[0].NodeSelector))
+	}
+	if deref(got[1].URL) != "https://a.example/x.css" || deref(got[1].NodeSelector) != "div#z" {
+		t.Fatalf("item[1] = %q/%q, want a.example/div#z", deref(got[1].URL), deref(got[1].NodeSelector))
+	}
+	if deref(got[2].URL) != "https://b.example/x.css" {
+		t.Fatalf("item[2].url = %q, want b.example", deref(got[2].URL))
+	}
+}
+
 func TestMetricSavingsFromOverallSavings(t *testing.T) {
 	out, err := Normalize(Input{PSI: &contract.RawPSIResponse{
 		LighthouseResult: contract.RawLighthouseResult{Audits: map[string]contract.RawAudit{

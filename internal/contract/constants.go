@@ -53,6 +53,10 @@ const (
 	DisplayModeInformative   = "informative"
 	DisplayModeNotApplicable = "notApplicable"
 	DisplayModeError         = "error"
+
+	// impactPageWeightFloorBytes guards the page-weight division when an audit
+	// item and the page weight are both non-positive.
+	impactPageWeightFloorBytes = 1
 )
 
 // GradeForScore maps a nullable 0..100 score to its deterministic letter grade.

@@ -19,17 +19,17 @@ WordPress user to fix `googletagmanager.com` via `wp_enqueue_script()` does not 
 independent reasons — and once it does fire it must not over-fire.
 
 - **In-Scope**:
-  - [ ] `internal/rules/filter.go`: stop exempting `lh_pack_fallback`; compute the share from
+  - [x] `internal/rules/filter.go`: stop exempting `lh_pack_fallback`; compute the share from
         `wastedBytes` **or** `totalBytes`; classify unknown hosts by comparing against the audited page
         host; suppress edge-conflicting advice by **audit ID** as well as rule ID.
-  - [ ] `internal/rules/engine.go`: `Input` gains `PageURL`; `fromStackPack` narrows items through
+  - [x] `internal/rules/engine.go`: `Input` gains `PageURL`; `fromStackPack` narrows items through
         `matchItems` like `fromPreset` already does; `matchItems` no longer silently falls back to the
         full list when a rule declares a match that selects nothing.
-  - [ ] `internal/contract/psiraw.go`: `RawAuditItem.IsThirdParty` becomes `*bool` so "unknown" is
+  - [x] `internal/contract/psiraw.go`: `RawAuditItem.IsThirdParty` becomes `*bool` so "unknown" is
         representable.
-  - [ ] `internal/normalizer/normalizer.go`: copy the pointer instead of fabricating a non-nil `false`.
-  - [ ] `internal/engine/engine.go`: pass the audited page URL into `rules.Input.PageURL` (one line).
-  - [ ] Tests written first (TDD RED).
+  - [x] `internal/normalizer/normalizer.go`: copy the pointer instead of fabricating a non-nil `false`.
+  - [x] `internal/engine/engine.go`: pass the audited page URL into `rules.Input.PageURL` (one line).
+  - [x] Tests written first (TDD RED).
 - **Out-of-Scope**:
   - The impact formula and the `20 * deficit` term — **Phase 05**. This phase may *recompute* a
     replacement recommendation's impact using the existing formula; it does not change the formula.

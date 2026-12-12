@@ -541,6 +541,7 @@ func TestInputPageURLPlumbed(t *testing.T) {
 	raw.LighthouseResult.Entities = nil
 	raw.LighthouseResult.Audits["total-byte-weight"] = contract.RawAudit{
 		ID: "total-byte-weight", Score: ptr(0.5),
+		ScoreDisplayMode: ptr(contract.DisplayModeNumeric),
 		Details: &contract.RawAuditDetails{Items: []contract.RawAuditItem{
 			{URL: ptr("https://www.googletagmanager.com/gtm.js"), TotalBytes: ptr(200000.0)},
 			{URL: ptr("https://example.com/app.css"), TotalBytes: ptr(79000.0)},
@@ -567,6 +568,7 @@ func TestPageURLFallsBackToRequestedURL(t *testing.T) {
 	raw.LighthouseResult.Entities = nil
 	raw.LighthouseResult.Audits["total-byte-weight"] = contract.RawAudit{
 		ID: "total-byte-weight", Score: ptr(0.5),
+		ScoreDisplayMode: ptr(contract.DisplayModeNumeric),
 		Details: &contract.RawAuditDetails{Items: []contract.RawAuditItem{
 			{URL: ptr("https://www.googletagmanager.com/gtm.js"), TotalBytes: ptr(200000.0)},
 			{URL: ptr("https://example.com/app.css"), TotalBytes: ptr(79000.0)},

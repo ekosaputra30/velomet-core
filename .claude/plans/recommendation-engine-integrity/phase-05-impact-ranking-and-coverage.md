@@ -5,8 +5,8 @@
 **Parallel Wave:** **Wave 4** (serial — blocked by Wave 3; owns `internal/rules/engine.go`)  
 **Author:** Eko Saputra & Lead Orchestrator  
 **Authoring CLI:** `claude`  
-**Status:** 🔲 Blocked by Wave 3  
-**Completed Date:** –  
+**Status:** ✅ Done  
+**Completed Date:** 2026-12-13  
 **Created:** 2026-12-05 12:42 (UTC+8)  
 **Duration:** –  
 
@@ -384,19 +384,19 @@ func effectiveBytes(item contract.AuditItem) int64
 
 ## ✅ 6. Definition of Done (DoD) Checklist
 
-- [ ] Tests written first and proven RED for all 15 assertions.
-- [ ] LCP and TBT each produce a recommendation on the reference fixture.
-- [ ] A 200 KB item outranks a 79 KB item under the same page weight.
-- [ ] `ComputeImpactScore` weights are still exactly `40 / 40 / 20` (test proves it).
-- [ ] Every actionable audit yields a rec or a `rules: no rule for audit` warning — no silent drop.
-- [ ] A `millisecond` metric audit with no savings data uses its `numericValue` as the time proxy; a `unitless` audit never does.
-- [ ] `informative` / `notApplicable` audits yield neither rec nor warning.
-- [ ] `total-byte-weight` top-N keeps the largest 10 items.
-- [ ] `internal/contract/report.go` is **unchanged** (`git diff` shows nothing).
-- [ ] `engine-report.v1.schema.json` is byte-identical.
-- [ ] No new audit entry authored in `stack-packs.json`.
-- [ ] Files touched strictly within `rules/engine.go`, `constants.go`, `normalizer.go` (+ tests).
-- [ ] `gofmt -l .` empty; `go vet ./...` clean; `golangci-lint run` 0 errors.
-- [ ] `go test ./...` 100% PASS.
-- [ ] Atomic commit: `git commit -m "fix(rules): rank by absolute savings and close coverage gaps [phase-05]" -m "Phase: phase-05"`.
-- [ ] `index.md` status updated to `✅ Done` with date and commit hash.
+- [x] Tests written first and proven RED for all 15 assertions.
+- [x] LCP and TBT each produce a recommendation on the reference fixture.
+- [x] A 200 KB item outranks a 79 KB item under the same page weight.
+- [x] `ComputeImpactScore` weights are still exactly `40 / 40 / 20` (test proves it).
+- [x] Every actionable audit yields a rec or a `rules: no rule for audit` warning — no silent drop.
+- [x] A `millisecond` metric audit with no savings data uses its `numericValue` as the time proxy; a `unitless` audit never does.
+- [x] `informative` / `notApplicable` audits yield neither rec nor warning.
+- [x] `total-byte-weight` top-N keeps the largest 10 items.
+- [x] `internal/contract/report.go` is **unchanged** (`git diff` shows nothing).
+- [x] `engine-report.v1.schema.json` is byte-identical.
+- [x] No new audit entry authored in `stack-packs.json`.
+- [x] Files touched strictly within `rules/engine.go`, `constants.go`, `normalizer.go` (+ tests).
+- [x] `gofmt -l .` empty; `go vet ./...` clean; `golangci-lint run` 0 errors.
+- [x] `go test ./...` 100% PASS.
+- [x] Atomic commit: `git commit -m "fix(rules): rank by absolute savings and close coverage gaps [phase-05]" -m "Phase: phase-05"`.
+- [x] `index.md` status updated to `✅ Done` with date and commit hash.

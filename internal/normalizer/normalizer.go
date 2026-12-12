@@ -216,17 +216,28 @@ func normalizeItems(details *contract.RawAuditDetails) []contract.AuditItem {
 	return items
 }
 
+// itemLess orders by effective bytes desc (wastedBytes else totalBytes), then
+// URL then selector, so total-byte-weight items survive truncation on size.
 func itemLess(a, b contract.AuditItem) bool {
-	if (a.WastedBytes == nil) != (b.WastedBytes == nil) {
-		return a.WastedBytes != nil
-	}
-	if a.WastedBytes != nil && *a.WastedBytes != *b.WastedBytes {
-		return *a.WastedBytes > *b.WastedBytes
+	if effectiveBytes(a) != effectiveBytes(b) {
+		return effectiveBytes(a) > effectiveBytes(b)
 	}
 	if deref(a.URL) != deref(b.URL) {
 		return deref(a.URL) < deref(b.URL)
 	}
 	return deref(a.NodeSelector) < deref(b.NodeSelector)
+}
+
+// effectiveBytes is the recoverable-or-present size: wastedBytes when known,
+// else totalBytes.
+func effectiveBytes(item contract.AuditItem) int64 {
+	if item.WastedBytes != nil && *item.WastedBytes > 0 {
+		return *item.WastedBytes
+	}
+	if item.TotalBytes != nil && *item.TotalBytes > 0 {
+		return *item.TotalBytes
+	}
+	return 0
 }
 
 func deref(value *string) string {

@@ -295,6 +295,26 @@ func TestRawLighthouseDecodesProvenance(t *testing.T) {
 	}
 }
 
+// TestComputeImpactScoreWeightsUnchanged pins the frozen 40/40/20 weights so
+// phase 05 cannot silently re-weight the score.
+func TestComputeImpactScoreWeightsUnchanged(t *testing.T) {
+	if impactPageWeightFloorBytes != 1 {
+		t.Fatalf("impactPageWeightFloorBytes = %d, want 1 (division guard)", impactPageWeightFloorBytes)
+	}
+	if got := ComputeImpactScore(0.5, 0.5, 0.5); got != 50.0 {
+		t.Fatalf("ComputeImpactScore(0.5, 0.5, 0.5) = %v, want exactly 50.0 (weights 40/40/20)", got)
+	}
+	if got := ComputeImpactScore(1, 0, 0); got != 40 {
+		t.Fatalf("byte-only score = %v, want 40", got)
+	}
+	if got := ComputeImpactScore(0, 1, 0); got != 40 {
+		t.Fatalf("time-only score = %v, want 40", got)
+	}
+	if got := ComputeImpactScore(0, 0, 1); got != 20 {
+		t.Fatalf("deficit-only score = %v, want 20", got)
+	}
+}
+
 func TestConstantsAndHelpersCoverage(t *testing.T) {
 	if got := PriorityForImpact(80); got != PriorityCritical {
 		t.Fatalf("expected critical for 80, got %s", got)
