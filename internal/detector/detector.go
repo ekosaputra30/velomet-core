@@ -37,6 +37,7 @@ func Detect(in Input) []contract.DetectedStack {
 			accrue(acc, sig, in.Probe)
 		}
 	}
+	accrueCDN(acc, in.Probe)
 	if preset := strings.ToLower(strings.TrimSpace(in.PresetID)); preset != "" {
 		applyPreset(acc, preset)
 	}
@@ -61,6 +62,39 @@ func accrue(acc map[string]*candidate, sig signature, probe *contract.ProbeData)
 	entry.Evidence = appendUnique(entry.Evidence, sig.evidenceFor(probe))
 	if entry.Version == nil {
 		entry.Version = extractVersion(sig, probe)
+		if entry.Version != nil {
+			entry.Evidence = appendUnique(entry.Evidence, versionEvidence(probe, *entry.Version))
+		}
+	}
+}
+
+// cdnCatalog maps a prober CDN classification to its detected stack metadata.
+var cdnCatalog = map[string]struct{ ID, Name, Category string }{
+	"cloudflare": {ID: "cloudflare", Name: "Cloudflare", Category: "edge"},
+	"vercel":     {ID: "vercel", Name: "Vercel", Category: "edge"},
+	"litespeed":  {ID: "litespeed", Name: "LiteSpeed", Category: "edge"},
+}
+
+// accrueCDN surfaces a prober-classified CDN only when no header-derived edge
+// candidate already exists. It never upgrades an existing edge detection.
+func accrueCDN(acc map[string]*candidate, probe *contract.ProbeData) {
+	if probe == nil || probe.CDN == "" {
+		return
+	}
+	cdn, ok := cdnCatalog[strings.ToLower(probe.CDN)]
+	if !ok {
+		return
+	}
+	if _, exists := acc[cdn.ID]; exists {
+		return
+	}
+	acc[cdn.ID] = &candidate{
+		ID:         cdn.ID,
+		Name:       cdn.Name,
+		Category:   cdn.Category,
+		Source:     "http_header",
+		Confidence: contract.ConfidenceStrongSecondary,
+		Evidence:   []string{"cdn: " + probe.CDN},
 	}
 }
 

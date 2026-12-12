@@ -27,11 +27,11 @@ func goldenMarkdownText() string {
 		"",
 		"## Detected Stacks",
 		"",
-		"| Stack | Category | Confidence | Source |",
-		"|---|---|---|---|",
-		"| wordpress | cms | 1.00 | manual_override |",
-		"| php | backend | 0.70 | http_header |",
-		"| cloudflare | edge | 0.50 | http_header |",
+		"| Stack | Version | Category | Confidence | Source | Evidence |",
+		"|---|---|---|---|---|---|",
+		"| wordpress | — | cms | 1.00 | manual_override | --preset wordpress |",
+		"| php | — | backend | 0.70 | http_header | x-powered-by: PHP |",
+		"| cloudflare | — | edge | 0.50 | http_header | server: cloudflare, cf-ray |",
 		"",
 		"## Score",
 		"",
@@ -54,7 +54,7 @@ func goldenMarkdownText() string {
 		"| TTI | 4.6 s | needs work |",
 		"| TTFB | 118 ms | good |",
 		"",
-		"## Field Data",
+		"## Field Data (p75, page)",
 		"",
 		"| Metric | P75 | Category |",
 		"|---|---|---|",
@@ -157,6 +157,64 @@ func TestGFTablesWellFormed(t *testing.T) {
 				t.Errorf("row at line %d has %d pipes, header has %d", j+1, got, want)
 			}
 		}
+	}
+}
+
+func TestMarkdownStackTableRendersVersionAndEvidence(t *testing.T) {
+	report := contract.NewEmptyReport()
+	report.DetectedStacks = []contract.DetectedStack{
+		{
+			ID:         "wordpress",
+			Name:       "WordPress",
+			Category:   "cms",
+			Confidence: 0.95,
+			Source:     "asset_url",
+			Version:    strPtr("6.7"),
+			Evidence:   []string{"asset: https://example.com/wp-content/themes/storefront/style.css?ver=6.7", "meta-generator: WordPress 6.7"},
+		},
+	}
+	out := string(renderMarkdown(t, report))
+	for _, want := range []string{
+		"| Stack | Version | Category | Confidence | Source | Evidence |",
+		"| wordpress | 6.7 | cms | 0.95 | asset_url |",
+		"asset: https://example.com/wp-content/themes/storefront/style.css?ver=6.7",
+		"meta-generator: WordPress 6.7",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("markdown output missing %q:\n%s", want, out)
+		}
+	}
+}
+
+func TestMarkdownStackNilVersionRendersDash(t *testing.T) {
+	report := contract.NewEmptyReport()
+	report.DetectedStacks = []contract.DetectedStack{
+		{ID: "php", Category: "backend", Confidence: 0.70, Source: "http_header", Evidence: []string{"x-powered-by: PHP"}},
+	}
+	out := string(renderMarkdown(t, report))
+	if !strings.Contains(out, "| php | — | backend | 0.70 | http_header |") {
+		t.Errorf("nil version should render an em dash:\n%s", out)
+	}
+}
+
+func TestMarkdownFieldDataScopeMarker(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		fallback bool
+		want     string
+	}{
+		{"page", false, "## Field Data (p75, page)"},
+		{"origin", true, "## Field Data (p75, origin)"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			report := contract.NewEmptyReport()
+			report.Metrics.Field.Available = true
+			report.Metrics.Field.OriginFallback = tc.fallback
+			out := string(renderMarkdown(t, report))
+			if !strings.Contains(out, tc.want) {
+				t.Errorf("markdown field heading missing %q:\n%s", tc.want, out)
+			}
+		})
 	}
 }
 

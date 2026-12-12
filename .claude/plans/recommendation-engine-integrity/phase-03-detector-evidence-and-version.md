@@ -5,8 +5,8 @@
 **Parallel Wave:** **Wave 1** (parallel with Phase 01 — zero shared files)  
 **Author:** Eko Saputra & Lead Orchestrator  
 **Authoring CLI:** `claude`  
-**Status:** 🟡 Ready  
-**Completed Date:** –  
+**Status:** ✅ Done  
+**Completed Date:** 2026-12-13  
 **Created:** 2026-12-05 12:42 (UTC+8)  
 **Duration:** –  
 
@@ -288,15 +288,15 @@ func accrueCDN(acc map[string]*candidate, probe *contract.ProbeData)
 
 ## ✅ 6. Definition of Done (DoD) Checklist
 
-- [ ] Tests written first and proven RED for all 13 assertions.
-- [ ] Markdown stack table shows `Version` and `Evidence`; pretty shows `Version`.
-- [ ] `?ver=` is accepted for core/theme assets and **rejected** for plugin assets (test proves it).
-- [ ] `probe.CDN` produces an edge stack when headers alone would not.
-- [ ] No fabricated version: every non-nil `Version` has a matching evidence string.
-- [ ] Markdown field-data heading states `page` or `origin`.
-- [ ] Files touched strictly within `markdown.go`, `pretty.go`, `signatures.go`, `detector.go` (+ tests).
-- [ ] `gofmt -l .` empty; `go vet ./...` clean; `golangci-lint run` 0 errors.
-- [ ] `go test ./...` 100% PASS; existing `TestEdgeConflictRegistryMatchesPresets` still green.
-- [ ] No new package, no new dependency, no new confidence tier.
-- [ ] Atomic commit: `git commit -m "fix(detector): recover stack version and render evidence [phase-03]" -m "Phase: phase-03"`.
-- [ ] `index.md` status updated to `✅ Done` with date and commit hash.
+- [x] Tests written first and proven RED for all 13 assertions.
+- [x] Markdown stack table shows `Version` and `Evidence`; pretty shows `Version`.
+- [x] `?ver=` is accepted for core/theme assets and **rejected** for plugin assets (test proves it).
+- [x] `probe.CDN` produces an edge stack when headers alone would not.
+- [x] No fabricated version: every non-nil `Version` has a matching evidence string.
+- [x] Markdown field-data heading states `page` or `origin`.
+- [x] Files touched strictly within `markdown.go`, `pretty.go`, `signatures.go`, `detector.go` (+ tests).
+- [x] `gofmt -l .` empty; `go vet ./...` clean; `golangci-lint run` 0 errors.
+- [x] `go test ./...` 100% PASS; existing `TestEdgeConflictRegistryMatchesPresets` still green.
+- [x] No new package, no new dependency, no new confidence tier.
+- [x] Atomic commit: `git commit -m "fix(detector): recover stack version and render evidence [phase-03]" -m "Phase: phase-03"`.
+- [x] `index.md` status updated to `✅ Done` with date and commit hash.

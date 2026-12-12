@@ -130,3 +130,83 @@ func hasStack(stacks []contract.DetectedStack, id string) bool {
 	}
 	return false
 }
+
+var wpAssetSig = signature{Kind: sigAsset, StackID: "wordpress"}
+
+func assertVersion(t *testing.T, got *string, want string) {
+	t.Helper()
+	if got == nil {
+		t.Fatalf("extractVersion() = nil, want %q", want)
+	}
+	if *got != want {
+		t.Fatalf("extractVersion() = %q, want %q", *got, want)
+	}
+}
+
+func TestExtractVersionFromMetaGenerator(t *testing.T) {
+	probe := &contract.ProbeData{HTMLSnippet: `<meta name="generator" content="WordPress 6.7">`}
+	assertVersion(t, extractVersion(signature{Kind: sigMeta, StackID: "wordpress"}, probe), "6.7")
+}
+
+func TestExtractVersionFromGeneratorHeader(t *testing.T) {
+	probe := &contract.ProbeData{
+		Headers:     map[string]string{"meta-generator": "WordPress 6.7"},
+		HTMLSnippet: "<html><head><title>generator is past the snippet</title></head></html>",
+		AssetURLs:   []string{"https://example.com/wp-content/themes/storefront/style.css"},
+	}
+	assertVersion(t, extractVersion(signature{Kind: sigMeta, StackID: "wordpress"}, probe), "6.7")
+
+	stack, ok := findStack(Detect(Input{Probe: probe}), "wordpress")
+	if !ok {
+		t.Fatal("wordpress not detected")
+	}
+	assertVersion(t, stack.Version, "6.7")
+	if !contains(stack.Evidence, "meta-generator: WordPress 6.7") {
+		t.Errorf("evidence = %v, want the meta-generator header source", stack.Evidence)
+	}
+	for _, evidence := range stack.Evidence {
+		if strings.Contains(evidence, "?ver=") {
+			t.Errorf("evidence = %v, want header source, not an asset", stack.Evidence)
+		}
+	}
+}
+
+func TestExtractVersionFromCoreAssetVer(t *testing.T) {
+	probe := &contract.ProbeData{AssetURLs: []string{
+		"https://example.com/wp-includes/css/dashicons.min.css?ver=6.7",
+	}}
+	assertVersion(t, extractVersion(wpAssetSig, probe), "6.7")
+}
+
+func TestExtractVersionFromThemeAssetVer(t *testing.T) {
+	probe := &contract.ProbeData{AssetURLs: []string{
+		"https://example.com/wp-content/themes/storefront/style.css?ver=6.7",
+	}}
+	assertVersion(t, extractVersion(wpAssetSig, probe), "6.7")
+}
+
+func TestExtractVersionIgnoresPluginVer(t *testing.T) {
+	probe := &contract.ProbeData{AssetURLs: []string{
+		"https://example.com/wp-content/plugins/woocommerce/a.css?ver=8.4.0",
+	}}
+	if got := extractVersion(wpAssetSig, probe); got != nil {
+		t.Fatalf("extractVersion() = %q, want nil for a plugin asset", *got)
+	}
+}
+
+func TestExtractVersionRejectsImplausibleCoreVer(t *testing.T) {
+	probe := &contract.ProbeData{AssetURLs: []string{
+		"https://example.com/wp-includes/js/hoverIntent.min.js?ver=1.12.4",
+	}}
+	if got := extractVersion(wpAssetSig, probe); got != nil {
+		t.Fatalf("extractVersion() = %q, want nil for an implausible core version", *got)
+	}
+}
+
+func TestExtractVersionPrefersHighestCoreVer(t *testing.T) {
+	probe := &contract.ProbeData{AssetURLs: []string{
+		"https://example.com/wp-includes/css/a.css?ver=6.6",
+		"https://example.com/wp-includes/css/b.css?ver=6.7",
+	}}
+	assertVersion(t, extractVersion(wpAssetSig, probe), "6.7")
+}
