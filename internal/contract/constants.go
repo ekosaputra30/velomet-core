@@ -7,6 +7,10 @@ const (
 	TopNItems          = 10
 	ThirdPartyMajority = 0.50
 
+	// CLSHundredthsScale converts CrUX CLS (reported in hundredths) to the
+	// unitless score Lighthouse reports for the same metric.
+	CLSHundredthsScale = 0.01
+
 	GradeA  = "A"
 	GradeB  = "B"
 	GradeC  = "C"

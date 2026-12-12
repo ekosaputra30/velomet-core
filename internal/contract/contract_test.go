@@ -243,6 +243,44 @@ func TestClockInterface(t *testing.T) {
 	}
 }
 
+func TestCLSHundredthsScaleIsOneHundredth(t *testing.T) {
+	if CLSHundredthsScale != 0.01 {
+		t.Fatalf("CLSHundredthsScale = %v, want 0.01", CLSHundredthsScale)
+	}
+	if got := 50 * CLSHundredthsScale; got != 0.5 {
+		t.Fatalf("50 * CLSHundredthsScale = %v, want 0.5", got)
+	}
+}
+
+func TestRawLighthouseDecodesProvenance(t *testing.T) {
+	payload := `{"lighthouseResult":{
+		"fetchTime":"2026-12-05T04:00:00.123Z",
+		"lighthouseVersion":"9.9.9",
+		"finalUrl":"https://example.com/home",
+		"requestedUrl":"https://example.com/",
+		"configSettings":{"locale":"de-DE"}}}`
+	var raw RawPSIResponse
+	if err := json.Unmarshal([]byte(payload), &raw); err != nil {
+		t.Fatalf("failed to unmarshal RawPSIResponse: %v", err)
+	}
+	lh := raw.LighthouseResult
+	if lh.FetchTime != "2026-12-05T04:00:00.123Z" {
+		t.Errorf("fetchTime = %q", lh.FetchTime)
+	}
+	if lh.LighthouseVersion != "9.9.9" {
+		t.Errorf("lighthouseVersion = %q", lh.LighthouseVersion)
+	}
+	if lh.FinalURL != "https://example.com/home" {
+		t.Errorf("finalUrl = %q", lh.FinalURL)
+	}
+	if lh.RequestedURL != "https://example.com/" {
+		t.Errorf("requestedUrl = %q", lh.RequestedURL)
+	}
+	if lh.ConfigSettings == nil || lh.ConfigSettings.Locale != "de-DE" {
+		t.Errorf("configSettings.locale = %+v, want de-DE", lh.ConfigSettings)
+	}
+}
+
 func TestConstantsAndHelpersCoverage(t *testing.T) {
 	if got := PriorityForImpact(80); got != PriorityCritical {
 		t.Fatalf("expected critical for 80, got %s", got)

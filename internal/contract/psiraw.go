@@ -13,6 +13,16 @@ type RawLighthouseResult struct {
 	Audits     map[string]RawAudit    `json:"audits"`
 	Entities   []RawEntity            `json:"entities"`
 	StackPacks []RawStackPack         `json:"stackPacks"`
+
+	FetchTime         string             `json:"fetchTime"`
+	LighthouseVersion string             `json:"lighthouseVersion"`
+	FinalURL          string             `json:"finalUrl"`
+	RequestedURL      string             `json:"requestedUrl"`
+	ConfigSettings    *RawConfigSettings `json:"configSettings"`
+}
+
+type RawConfigSettings struct {
+	Locale string `json:"locale"`
 }
 
 type RawCategory struct {

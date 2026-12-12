@@ -210,6 +210,125 @@ func TestProberDegradedProducesWarning(t *testing.T) {
 	}
 }
 
+func TestMetaProvenanceFromPSI(t *testing.T) {
+	raw := wordpressRaw()
+	raw.LighthouseResult.FetchTime = "2026-12-05T04:00:00Z"
+	raw.LighthouseResult.LighthouseVersion = "9.9.9"
+	raw.LighthouseResult.ConfigSettings = &contract.RawConfigSettings{Locale: "de-DE"}
+
+	report, err := AnalyzeFromRawPSI(context.Background(), raw, nil, fixedOpts(t))
+	if err != nil {
+		t.Fatalf("AnalyzeFromRawPSI() error = %v", err)
+	}
+	if report.Meta.LighthouseVersion != "9.9.9" {
+		t.Errorf("meta.lighthouseVersion = %q, want 9.9.9", report.Meta.LighthouseVersion)
+	}
+	if report.Meta.Locale != "de-DE" {
+		t.Errorf("meta.locale = %q, want de-DE", report.Meta.Locale)
+	}
+	if report.Meta.FetchedAt != "2026-12-05T04:00:00Z" {
+		t.Errorf("meta.fetchedAt = %q, want 2026-12-05T04:00:00Z", report.Meta.FetchedAt)
+	}
+}
+
+func TestMetaFallsBackToConstants(t *testing.T) {
+	report, err := AnalyzeFromRawPSI(context.Background(), wordpressRaw(), nil, fixedOpts(t))
+	if err != nil {
+		t.Fatalf("AnalyzeFromRawPSI() error = %v", err)
+	}
+	if report.Meta.LighthouseVersion != "12.6.0" {
+		t.Errorf("meta.lighthouseVersion = %q, want fallback 12.6.0", report.Meta.LighthouseVersion)
+	}
+	if report.Meta.Locale != "en-US" {
+		t.Errorf("meta.locale = %q, want fallback en-US", report.Meta.Locale)
+	}
+	if report.Meta.FetchedAt != fixedFetchedAt {
+		t.Errorf("meta.fetchedAt = %q, want clock fallback %q", report.Meta.FetchedAt, fixedFetchedAt)
+	}
+}
+
+// slowPSI sleeps before returning, standing in for the network fetch.
+type slowPSI struct {
+	raw   *contract.RawPSIResponse
+	sleep time.Duration
+}
+
+func (s slowPSI) Fetch(context.Context, string, psi.Options) (*contract.RawPSIResponse, error) {
+	time.Sleep(s.sleep)
+	return s.raw, nil
+}
+
+func TestDurationSpansNetwork(t *testing.T) {
+	opts := fixedOpts(t)
+	opts.Clock = defaultClock
+	opts.Prober = nil
+	opts.PSI = slowPSI{raw: wordpressRaw(), sleep: 40 * time.Millisecond}
+
+	report, err := AnalyzeURL(context.Background(), "https://example.com", opts)
+	if err != nil {
+		t.Fatalf("AnalyzeURL() error = %v", err)
+	}
+	if report.Meta.AnalysisDurationMs < 40 {
+		t.Errorf("meta.analysisDurationMs = %d, want >= 40 (must span the fetch)", report.Meta.AnalysisDurationMs)
+	}
+}
+
+func TestFinalURLPrefersPSI(t *testing.T) {
+	raw := wordpressRaw()
+	raw.LighthouseResult.FinalURL = "https://example.com/home"
+	opts := fixedOpts(t)
+	opts.PSI = stubPSI{raw: raw}
+	opts.Prober = nil
+
+	report, err := AnalyzeURL(context.Background(), "https://example.com/pref", opts)
+	if err != nil {
+		t.Fatalf("AnalyzeURL() error = %v", err)
+	}
+	if report.Meta.FinalURL != "https://example.com/home" {
+		t.Errorf("meta.finalUrl = %q, want https://example.com/home", report.Meta.FinalURL)
+	}
+	if report.Meta.RequestedURL != "https://example.com/pref" {
+		t.Errorf("meta.requestedUrl = %q, want the raw input", report.Meta.RequestedURL)
+	}
+}
+
+func TestFinalURLFallsBackToRequested(t *testing.T) {
+	opts := fixedOpts(t)
+	opts.PSI = stubPSI{raw: wordpressRaw()}
+	opts.Prober = nil
+
+	report, err := AnalyzeURL(context.Background(), "https://example.com/raw", opts)
+	if err != nil {
+		t.Fatalf("AnalyzeURL() error = %v", err)
+	}
+	if report.Meta.FinalURL != "https://example.com/raw" {
+		t.Errorf("meta.finalUrl = %q, want raw URL fallback", report.Meta.FinalURL)
+	}
+}
+
+func TestDegradedProbeWarns(t *testing.T) {
+	opts := fixedOpts(t)
+	opts.PSI = stubPSI{raw: wordpressRaw()}
+	opts.Prober = ProbeFunc(func(context.Context, string, prober.Options) (*contract.ProbeData, error) {
+		return &contract.ProbeData{Degraded: true, DegradedWhy: "timeout"}, nil
+	})
+
+	report, err := AnalyzeURL(context.Background(), "https://example.com", opts)
+	if err != nil {
+		t.Fatalf("AnalyzeURL() error = %v", err)
+	}
+	joined := strings.Join(report.Warnings, "\n")
+	if !strings.Contains(joined, "probe degraded (timeout)") {
+		t.Errorf("warnings = %v, want a probe degraded (timeout) entry", report.Warnings)
+	}
+	if !strings.Contains(joined, "httpStatus unknown") {
+		t.Errorf("warnings = %v, want an httpStatus unknown entry", report.Warnings)
+	}
+	if report.PageSummary.HTTPStatus != 0 {
+		t.Errorf("pageSummary.httpStatus = %d, want 0 when degraded", report.PageSummary.HTTPStatus)
+	}
+}
+
 func TestSSRFPropagatesError(t *testing.T) {
 	opts := Options{
 		Strategy: "mobile",

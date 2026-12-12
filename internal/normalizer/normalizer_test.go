@@ -1,6 +1,9 @@
 package normalizer
 
 import (
+	"encoding/json"
+	"math"
+	"os"
 	"strings"
 	"testing"
 
@@ -176,6 +179,116 @@ func TestFieldDataAllCrUXKeys(t *testing.T) {
 	}
 	if field.INP.P75 != 120 || field.TTFB.P75 != 300 {
 		t.Errorf("unexpected field values: inp=%v ttfb=%v", field.INP.P75, field.TTFB.P75)
+	}
+}
+
+func TestFieldCLSIsUnitless(t *testing.T) {
+	cases := []struct {
+		name       string
+		percentile float64
+		want       float64
+	}{
+		{"percentile_50_is_0.50", 50, 0.50},
+		{"percentile_4_is_0.04", 4, 0.04},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			out, err := Normalize(Input{PSI: &contract.RawPSIResponse{
+				LoadingExperience: &contract.RawLoadingExperience{
+					OverallCategory: "FAST",
+					Metrics: map[string]contract.RawMetric{
+						"CUMULATIVE_LAYOUT_SHIFT_SCORE": {Percentile: tc.percentile, Category: "FAST"},
+					},
+				},
+			}})
+			if err != nil {
+				t.Fatalf("Normalize: %v", err)
+			}
+			cls := out.Metrics.Field.CLS
+			if cls == nil {
+				t.Fatal("field CLS is nil")
+			}
+			if math.Abs(cls.P75-tc.want) > 1e-9 {
+				t.Errorf("Field.CLS.P75 = %v, want %v (raw percentile %v)", cls.P75, tc.want, tc.percentile)
+			}
+		})
+	}
+}
+
+// TestFieldCLSFixture proves the repo's own PSI fixture (percentile: 4) lands
+// on CLS 0.04 end-to-end through the normalizer.
+func TestFieldCLSFixture(t *testing.T) {
+	payload, err := os.ReadFile("../test/fixtures/psi_ok_mobile.json")
+	if err != nil {
+		t.Fatalf("read fixture: %v", err)
+	}
+	var raw contract.RawPSIResponse
+	if err := json.Unmarshal(payload, &raw); err != nil {
+		t.Fatalf("unmarshal fixture: %v", err)
+	}
+	out, err := Normalize(Input{PSI: &raw})
+	if err != nil {
+		t.Fatalf("Normalize: %v", err)
+	}
+	cls := out.Metrics.Field.CLS
+	if cls == nil || math.Abs(cls.P75-0.04) > 1e-9 {
+		t.Fatalf("fixture Field.CLS = %+v, want P75 0.04", cls)
+	}
+}
+
+func TestFieldCLSDistributionsScaled(t *testing.T) {
+	out, err := Normalize(Input{PSI: &contract.RawPSIResponse{
+		LoadingExperience: &contract.RawLoadingExperience{
+			OverallCategory: "FAST",
+			Metrics: map[string]contract.RawMetric{
+				"CUMULATIVE_LAYOUT_SHIFT_SCORE": {
+					Percentile: 4, Category: "FAST",
+					Distributions: []contract.RawDistribution{
+						{Min: 0, Max: f64(10), Proportion: 0.82},
+						{Min: 10, Max: nil, Proportion: 0.18},
+					},
+				},
+			},
+		},
+	}})
+	if err != nil {
+		t.Fatalf("Normalize: %v", err)
+	}
+	cls := out.Metrics.Field.CLS
+	if cls == nil || len(cls.Distributions) != 2 {
+		t.Fatalf("field CLS distributions = %+v, want two entries", cls)
+	}
+	first, second := cls.Distributions[0], cls.Distributions[1]
+	if math.Abs(first.Min-0) > 1e-9 || first.Max == nil || math.Abs(*first.Max-0.10) > 1e-9 {
+		t.Errorf("distribution[0] = %+v, want min 0 max 0.10", first)
+	}
+	if math.Abs(second.Min-0.10) > 1e-9 {
+		t.Errorf("distribution[1].Min = %v, want 0.10", second.Min)
+	}
+	if second.Max != nil {
+		t.Errorf("distribution[1].Max = %v, want nil", *second.Max)
+	}
+}
+
+// TestLabCLSUnchanged proves the lab CLS audit is already unitless and must not
+// be rescaled by the field-metric fix.
+func TestLabCLSUnchanged(t *testing.T) {
+	out, err := Normalize(Input{PSI: &contract.RawPSIResponse{
+		LighthouseResult: contract.RawLighthouseResult{Audits: map[string]contract.RawAudit{
+			"cumulative-layout-shift": {ID: "cumulative-layout-shift", NumericValue: f64(0.0)},
+		}},
+		LoadingExperience: &contract.RawLoadingExperience{
+			OverallCategory: "FAST",
+			Metrics: map[string]contract.RawMetric{
+				"CUMULATIVE_LAYOUT_SHIFT_SCORE": {Percentile: 50, Category: "FAST"},
+			},
+		},
+	}})
+	if err != nil {
+		t.Fatalf("Normalize: %v", err)
+	}
+	if out.Metrics.Lab.CLS == nil || *out.Metrics.Lab.CLS != 0.0 {
+		t.Fatalf("Lab.CLS = %v, want 0.00", out.Metrics.Lab.CLS)
 	}
 }
 

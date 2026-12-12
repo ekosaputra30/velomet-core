@@ -56,6 +56,9 @@ type Options struct {
 	PSI      PSIClient
 	Prober   Prober
 	Timeout  time.Duration
+	// StartedAt is the wall-clock instant the network phase began. Zero means
+	// AnalyzeFromRawPSI uses Clock.Now().
+	StartedAt time.Time
 }
 
 // Error is a coded engine failure that never carries the API key.
@@ -101,6 +104,8 @@ func AnalyzeURL(ctx context.Context, rawURL string, opts Options) (contract.Engi
 		defer cancel()
 	}
 
+	start := opts.Clock.Now()
+	opts.StartedAt = start
 	raw, probe, probeWarn, err := fetchBoth(ctx, rawURL, opts)
 	if err != nil {
 		return contract.NewEmptyReport(), err
@@ -111,12 +116,20 @@ func AnalyzeURL(ctx context.Context, rawURL string, opts Options) (contract.Engi
 		return contract.NewEmptyReport(), err
 	}
 	report.Meta.RequestedURL = rawURL
-	report.Meta.FinalURL = rawURL
+	report.Meta.FinalURL = finalURL(raw, rawURL)
 	applyProbeSummary(&report, probe)
 	if probeWarn != "" {
 		report.Warnings = append(report.Warnings, probeWarn)
 	}
 	return report, nil
+}
+
+// finalURL prefers PSI's post-redirect URL and falls back to the requested URL.
+func finalURL(raw *contract.RawPSIResponse, rawURL string) string {
+	if raw != nil && raw.LighthouseResult.FinalURL != "" {
+		return raw.LighthouseResult.FinalURL
+	}
+	return rawURL
 }
 
 // fetchBoth runs the PSI fetch and the page probe concurrently. A PSI failure
@@ -163,7 +176,7 @@ func fetchBoth(ctx context.Context, rawURL string, opts Options) (*contract.RawP
 		return nil, nil, "", &Error{Code: contract.CodeURLInvalid, Msg: probeErr.Error(), Err: probeErr}
 	}
 	if probe != nil && probe.Degraded {
-		return raw, nil, degradedWarning(probe), nil
+		return raw, probe, degradedWarning(probe), nil
 	}
 	return raw, probe, "", nil
 }
@@ -176,7 +189,10 @@ func AnalyzeFromRawPSI(ctx context.Context, raw *contract.RawPSIResponse,
 		return contract.NewEmptyReport(), &Error{Code: contract.CodePSIMalformed, Msg: "engine: nil PSI response"}
 	}
 	opts = withDefaults(opts)
-	start := opts.Clock.Now()
+	start := opts.StartedAt
+	if start.IsZero() {
+		start = opts.Clock.Now()
+	}
 	normalized, err := normalizer.Normalize(normalizer.Input{PSI: raw})
 	if err != nil {
 		return contract.NewEmptyReport(), &Error{Code: contract.CodePSIMalformed, Msg: err.Error(), Err: err}
@@ -195,11 +211,11 @@ func AnalyzeFromRawPSI(ctx context.Context, raw *contract.RawPSIResponse,
 	report := contract.NewEmptyReport()
 	report.Meta = contract.Meta{
 		Strategy:           opts.Strategy,
-		FetchedAt:          start.UTC().Format(time.RFC3339),
+		FetchedAt:          fetchedAt(raw, start),
 		AnalysisDurationMs: end.Sub(start).Milliseconds(),
 		PSIVersion:         psiVersion,
-		LighthouseVersion:  lighthouseVersion,
-		Locale:             locale,
+		LighthouseVersion:  metaString(raw.LighthouseResult.LighthouseVersion, lighthouseVersion),
+		Locale:             metaString(localeFromRaw(raw), locale),
 		PresetMode:         presetMode(presetID),
 	}
 	report.Scores = normalized.Scores
@@ -211,6 +227,30 @@ func AnalyzeFromRawPSI(ctx context.Context, raw *contract.RawPSIResponse,
 	report.Warnings = append(report.Warnings, normalized.Warnings...)
 	report.Warnings = append(report.Warnings, ruleWarnings...)
 	return report, nil
+}
+
+// metaString returns value when PSI supplied one, otherwise the documented
+// last-resort constant.
+func metaString(value, fallback string) string {
+	if value != "" {
+		return value
+	}
+	return fallback
+}
+
+func localeFromRaw(raw *contract.RawPSIResponse) string {
+	if raw.LighthouseResult.ConfigSettings != nil {
+		return raw.LighthouseResult.ConfigSettings.Locale
+	}
+	return ""
+}
+
+// fetchedAt uses PSI's fetchTime when present, otherwise the start instant.
+func fetchedAt(raw *contract.RawPSIResponse, start time.Time) string {
+	if raw.LighthouseResult.FetchTime != "" {
+		return raw.LighthouseResult.FetchTime
+	}
+	return start.UTC().Format(time.RFC3339)
 }
 
 func withDefaults(opts Options) Options {
@@ -249,7 +289,16 @@ func presetMode(id string) string {
 }
 
 func applyProbeSummary(report *contract.EngineReport, probe *contract.ProbeData) {
-	if probe == nil || probe.Degraded {
+	if probe == nil {
+		return
+	}
+	if probe.Degraded {
+		reason := probe.DegradedWhy
+		if reason == "" {
+			reason = "unknown cause"
+		}
+		report.Warnings = append(report.Warnings,
+			fmt.Sprintf("page summary: probe degraded (%s); httpStatus unknown (0)", reason))
 		return
 	}
 	report.PageSummary.HTTPStatus = int64(probe.HTTPStatus)
