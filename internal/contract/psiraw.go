@@ -72,7 +72,7 @@ func (r *RawAuditItems) UnmarshalJSON(b []byte) error {
 type RawAuditItem struct {
 	URL          *string  `json:"url"`
 	Entity       *string  `json:"entity"`
-	IsThirdParty bool     `json:"isThirdParty"`
+	IsThirdParty *bool    `json:"isThirdParty"`
 	TotalBytes   *float64 `json:"totalBytes"`
 	WastedBytes  *float64 `json:"wastedBytes"`
 	WastedMs     *float64 `json:"wastedMs"`

@@ -21,15 +21,15 @@ matches. After this phase, a WordPress row in the report reads
 `wordpress | cms | 0.85 | asset_url`.
 
 - **In-Scope**:
-  - [ ] `internal/formatter/markdown.go`: stack table renders `Name`, `Version`, `Category`,
+  - [x] `internal/formatter/markdown.go`: stack table renders `Name`, `Version`, `Category`,
         `Confidence`, `Source`, `Evidence`; field-data heading states the page-vs-origin scope.
-  - [ ] `internal/formatter/pretty.go`: stack table gains a `version` column (evidence already renders).
-  - [ ] `internal/detector/signatures.go`: `extractVersion` gains two additional sources — the
+  - [x] `internal/formatter/pretty.go`: stack table gains a `version` column (evidence already renders).
+  - [x] `internal/detector/signatures.go`: `extractVersion` gains two additional sources — the
         `meta-generator` **header** that the prober already writes, and a `?ver=` query parameter
         restricted to core-shipped assets. Plugin assets are explicitly rejected.
-  - [ ] `internal/detector/detector.go`: consume `probe.CDN` so a Cloudflare edge observed only via
+  - [x] `internal/detector/detector.go`: consume `probe.CDN` so a Cloudflare edge observed only via
         `cf-cache-status` still surfaces as a detected stack.
-  - [ ] Tests written first (TDD RED).
+  - [x] Tests written first (TDD RED).
 - **Out-of-Scope**:
   - The engine's version *gate* — **Phase 02** (already merged into Wave 2 before this phase's output is
     consumed). This phase only improves version *discovery*.

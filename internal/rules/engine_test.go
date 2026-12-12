@@ -568,3 +568,83 @@ func TestPresetRuleMatchNarrowsItems(t *testing.T) {
 		t.Errorf("matched item = %v, want the theme stylesheet", url)
 	}
 }
+
+// TestPresetRuleWithNoMatchingItemsFallsThrough proves matchItems no longer
+// returns the full list when a declared match selects nothing: the preset rule
+// yields and resolution falls through to the stack pack tier.
+func TestPresetRuleWithNoMatchingItemsFallsThrough(t *testing.T) {
+	recs, _ := Evaluate(Input{
+		Stacks: []contract.DetectedStack{stack("wordpress", "6.4.0")},
+		Audits: []contract.Audit{auditWith("unused-css-rules", 0.5,
+			auditItem("https://www.googletagmanager.com/gtm.js", 9000, nil))},
+	})
+	if findRec(recs, "wp-split-plugin-css") != nil {
+		t.Fatalf("preset rule with no matching items must fall through, got %+v", recs)
+	}
+	if len(recs) != 1 || recs[0].Source != sourceFallback || recs[0].ID != "generic-unused-css-rules" {
+		t.Fatalf("expected the generic fallback recommendation, got %+v", recs)
+	}
+}
+
+// TestStackPackRecIsFilterable proves the stack pack tier is now subject to the
+// third-party guard (decision 1 + decision 4).
+func TestStackPackRecIsFilterable(t *testing.T) {
+	entities := []contract.RawEntity{
+		{Name: "Google Tag Manager", IsFirstParty: false, Domains: []string{"googletagmanager.com"}},
+	}
+	recs, warnings := Evaluate(Input{
+		Stacks: []contract.DetectedStack{stack("wordpress", "4.9.0")},
+		Audits: []contract.Audit{auditWith("unused-javascript", 0.4,
+			auditItem("https://example.com/wp-content/plugins/woo/app.js", 1000, nil),
+			auditItem("https://www.googletagmanager.com/gtag/js", 9000, nil),
+		)},
+		Entities: entities,
+		PageURL:  "https://example.com",
+	})
+	if findRec(recs, "psi-wordpress-unused-javascript") != nil {
+		t.Fatalf("stack pack recommendation with 90%% third-party items must be suppressed, got %+v", recs)
+	}
+	if findRec(recs, "third-party-wordpress-unused-javascript") == nil {
+		t.Fatalf("expected third-party-wordpress-unused-javascript, got %+v", recs)
+	}
+	if !hasWarning(warnings, "third-party filter") {
+		t.Errorf("warnings = %v, want a third-party suppression warning", warnings)
+	}
+}
+
+// TestInputPageURLClassifiesUnknownHost proves Input.PageURL reaches the guard:
+// with no entity table and no per-item flag, an external host is third-party.
+func TestInputPageURLClassifiesUnknownHost(t *testing.T) {
+	recs, warnings := Evaluate(Input{
+		Stacks: []contract.DetectedStack{stack("cloudflare", "2024.1.0")},
+		Audits: []contract.Audit{auditWith("total-byte-weight", 0.5,
+			totalItem("https://www.googletagmanager.com/gtm.js", 200000, nil),
+			totalItem("https://example.com/app.css", 79000, nil),
+		)},
+		PageURL: "https://example.com",
+	})
+	if findRec(recs, "generic-total-byte-weight") != nil {
+		t.Fatalf("unknown external host must be classified third-party, got %+v", recs)
+	}
+	if findRec(recs, "third-party-generic-total-byte-weight") == nil {
+		t.Fatalf("expected third-party-generic-total-byte-weight, got %+v", recs)
+	}
+	if !hasWarning(warnings, "third-party filter") {
+		t.Errorf("warnings = %v, want a third-party suppression warning", warnings)
+	}
+}
+
+// TestInputEmptyPageURLKeepsLegacyBehaviour proves an empty PageURL leaves the
+// legacy behaviour intact for direct rules.Evaluate callers.
+func TestInputEmptyPageURLKeepsLegacyBehaviour(t *testing.T) {
+	recs, _ := Evaluate(Input{
+		Stacks: []contract.DetectedStack{stack("cloudflare", "2024.1.0")},
+		Audits: []contract.Audit{auditWith("total-byte-weight", 0.5,
+			totalItem("https://www.googletagmanager.com/gtm.js", 200000, nil),
+			totalItem("https://example.com/app.css", 79000, nil),
+		)},
+	})
+	if findRec(recs, "generic-total-byte-weight") == nil {
+		t.Fatalf("empty PageURL must keep the legacy recommendation, got %+v", recs)
+	}
+}

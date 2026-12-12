@@ -33,6 +33,9 @@ type Input struct {
 	// (LighthouseResult.entities); it drives the third-party filter.
 	Entities []contract.RawEntity
 	PresetID string
+	// PageURL is the audited page URL, used to classify unknown hosts. Empty
+	// keeps the legacy behaviour (unknown hosts are treated as first-party).
+	PageURL string
 }
 
 // Evaluate resolves recommendations tier by tier, applies the anti-hallucination
@@ -44,8 +47,9 @@ func Evaluate(in Input) ([]contract.Recommendation, []string) {
 	warnings = append(warnings, versionWarnings...)
 
 	// Third-party status precedence: the authoritative entity table first, then
-	// the normalizer's per-item IsThirdParty flag; unknown items stay first-party.
-	recs, thirdPartyWarnings := filterThirdParty(recs, in.Entities)
+	// the normalizer's per-item IsThirdParty flag; unknown hosts compare against
+	// the audited page host (or stay first-party when no page URL is supplied).
+	recs, thirdPartyWarnings := filterThirdParty(recs, in.Entities, pageHostOf(in.PageURL))
 	warnings = append(warnings, thirdPartyWarnings...)
 
 	recs, edgeWarnings := edgeConflictGuard(recs, in.Probe)
@@ -121,7 +125,10 @@ func fromPreset(detected contract.DetectedStack, audit contract.Audit,
 		if rule.AuditID != audit.ID {
 			continue
 		}
-		items := matchItems(audit.Items, rule.Match)
+		items, ok := matchItems(audit.Items, rule.Match)
+		if !ok {
+			continue
+		}
 		return buildRecommendation(recSpec{
 			id: rule.ID, stackID: detected.ID, audit: audit,
 			title: rule.Title, summary: rule.Summary, steps: rule.RecipeSteps,
@@ -234,12 +241,17 @@ func ensureSteps(steps []string) []string {
 }
 
 // matchItems narrows offending items to a rule's URL/asset prefixes. A rule
-// without a match, or a match that selects nothing, keeps the full item list.
-func matchItems(items []contract.AuditItem, match *packs.RuleMatch) []contract.AuditItem {
+// without a match, or a match with no prefixes, keeps the full item list. A
+// match that declares prefixes but selects nothing returns ok=false so the
+// caller can fall through instead of emitting advice with wrong evidence.
+func matchItems(items []contract.AuditItem, match *packs.RuleMatch) ([]contract.AuditItem, bool) {
 	if match == nil {
-		return items
+		return items, true
 	}
 	prefixes := append(append([]string{}, match.URLPrefixes...), match.AssetPrefixes...)
+	if len(prefixes) == 0 {
+		return items, true
+	}
 	matched := make([]contract.AuditItem, 0, len(items))
 	for _, item := range items {
 		for _, prefix := range prefixes {
@@ -250,9 +262,9 @@ func matchItems(items []contract.AuditItem, match *packs.RuleMatch) []contract.A
 		}
 	}
 	if len(matched) == 0 {
-		return items
+		return items, false
 	}
-	return matched
+	return matched, true
 }
 
 func impactFor(audit contract.Audit, items []contract.AuditItem) float64 {

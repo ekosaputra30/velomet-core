@@ -202,7 +202,7 @@ func normalizeItems(details *contract.RawAuditDetails) []contract.AuditItem {
 		items = append(items, contract.AuditItem{
 			URL:          raw.URL,
 			Entity:       raw.Entity,
-			IsThirdParty: boolPtr(raw.IsThirdParty),
+			IsThirdParty: raw.IsThirdParty,
 			TotalBytes:   roundBytes(raw.TotalBytes),
 			WastedBytes:  roundBytes(raw.WastedBytes),
 			WastedMs:     raw.WastedMs,
@@ -242,10 +242,6 @@ func roundBytes(value *float64) *int64 {
 	}
 	rounded := int64(math.Round(*value))
 	return &rounded
-}
-
-func boolPtr(value bool) *bool {
-	return &value
 }
 
 func normalizePageSummary(audits map[string]contract.RawAudit, warnings *[]string) contract.PageSummary {

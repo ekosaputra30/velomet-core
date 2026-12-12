@@ -5,8 +5,8 @@
 **Parallel Wave:** **Wave 3** (serial — blocked by Wave 2; owns `internal/rules/engine.go` and `internal/rules/filter.go`)  
 **Author:** Eko Saputra & Lead Orchestrator  
 **Authoring CLI:** `claude`  
-**Status:** 🔲 Blocked by Wave 2  
-**Completed Date:** –  
+**Status:** ✅ Done  
+**Completed Date:** 2026-12-13  
 **Created:** 2026-12-05 12:42 (UTC+8)  
 **Duration:** –  
 
@@ -371,17 +371,17 @@ func edgeConflictGuard(recs []contract.Recommendation, probe *contract.ProbeData
 
 ## ✅ 6. Definition of Done (DoD) Checklist
 
-- [ ] Tests written first and proven RED for all 15 assertions.
-- [ ] `rules.Input.PageURL` is populated from PSI `finalUrl` → `requestedUrl`; empty only for hand-built responses.
-- [ ] `isFrameworkSource` is deleted; every recommendation is subject to the guard.
-- [ ] `totalBytes`-only audits produce a non-zero third-party share.
-- [ ] `IsThirdParty` is `nil` when PSI omits it; unknown hosts compare against `PageURL`.
-- [ ] Edge guard suppresses all three cache sources by audit ID, with one sorted warning.
-- [ ] `matchItems` no longer returns the full list when a declared match selects nothing.
-- [ ] `presets/wordpress.yaml` and `stack-packs.json` are byte-identical (`git diff --stat` shows no change).
-- [ ] Files touched strictly within `filter.go`, `rules/engine.go`, `psiraw.go`, `normalizer.go`, `engine/engine.go` (+ tests).
-- [ ] `gofmt -l .` empty; `go vet ./...` clean; `golangci-lint run` 0 errors.
-- [ ] `go test ./...` 100% PASS, including `TestEdgeConflictRegistryMatchesPresets`.
-- [ ] No new package, no new dependency, no public-suffix table.
-- [ ] Atomic commit: `git commit -m "fix(rules): close third-party guard and edge conflict gaps [phase-04]" -m "Phase: phase-04"`.
-- [ ] `index.md` status updated to `✅ Done` with date and commit hash.
+- [x] Tests written first and proven RED for all 15 assertions.
+- [x] `rules.Input.PageURL` is populated from PSI `finalUrl` → `requestedUrl`; empty only for hand-built responses.
+- [x] `isFrameworkSource` is deleted; every recommendation is subject to the guard.
+- [x] `totalBytes`-only audits produce a non-zero third-party share.
+- [x] `IsThirdParty` is `nil` when PSI omits it; unknown hosts compare against `PageURL`.
+- [x] Edge guard suppresses all three cache sources by audit ID, with one sorted warning.
+- [x] `matchItems` no longer returns the full list when a declared match selects nothing.
+- [x] `presets/wordpress.yaml` and `stack-packs.json` are byte-identical (`git diff --stat` shows no change).
+- [x] Files touched strictly within `filter.go`, `rules/engine.go`, `psiraw.go`, `normalizer.go`, `engine/engine.go` (+ tests).
+- [x] `gofmt -l .` empty; `go vet ./...` clean; `golangci-lint run` 0 errors.
+- [x] `go test ./...` 100% PASS, including `TestEdgeConflictRegistryMatchesPresets`.
+- [x] No new package, no new dependency, no public-suffix table.
+- [x] Atomic commit: `git commit -m "fix(rules): close third-party guard and edge conflict gaps [phase-04]" -m "Phase: phase-04"`.
+- [x] `index.md` status updated to `✅ Done` with date and commit hash.

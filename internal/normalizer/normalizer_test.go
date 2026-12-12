@@ -12,6 +12,7 @@ import (
 
 func f64(v float64) *float64 { return &v }
 func s(v string) *string     { return &v }
+func b(v bool) *bool         { return &v }
 
 func audit(id string) contract.RawAudit {
 	return contract.RawAudit{ID: id, Title: id}
@@ -526,7 +527,7 @@ func TestAuditItemConversion(t *testing.T) {
 				Details: &contract.RawAuditDetails{Items: []contract.RawAuditItem{
 					{
 						URL: s("https://example.com/a.js"), Entity: s("example.com"),
-						IsThirdParty: false, TotalBytes: f64(24500.5),
+						IsThirdParty: b(false), TotalBytes: f64(24500.5),
 						WastedBytes: f64(14500.75), WastedMs: f64(320.5),
 						NodeSelector: s("link[rel=preload]"),
 					},
@@ -552,5 +553,26 @@ func TestAuditItemConversion(t *testing.T) {
 	}
 	if deref(item.Entity) != "example.com" || deref(item.NodeSelector) != "link[rel=preload]" {
 		t.Errorf("unexpected item: %+v", item)
+	}
+}
+
+// TestIsThirdPartyPreservedAsNil proves the normalizer copies the tri-state
+// pointer instead of fabricating a non-nil false when PSI omitted the field.
+func TestIsThirdPartyPreservedAsNil(t *testing.T) {
+	out, err := Normalize(Input{PSI: &contract.RawPSIResponse{
+		LighthouseResult: contract.RawLighthouseResult{Audits: map[string]contract.RawAudit{
+			"total-byte-weight": {
+				ID: "total-byte-weight",
+				Details: &contract.RawAuditDetails{Items: []contract.RawAuditItem{
+					{URL: s("https://www.googletagmanager.com/gtm.js"), TotalBytes: f64(200000)},
+				}},
+			},
+		}},
+	}})
+	if err != nil {
+		t.Fatalf("Normalize: %v", err)
+	}
+	if item := out.Audits[0].Items[0]; item.IsThirdParty != nil {
+		t.Fatalf("normalised IsThirdParty = %v, want nil (unknown preserved)", *item.IsThirdParty)
 	}
 }

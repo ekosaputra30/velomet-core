@@ -18,6 +18,15 @@ const fixedFetchedAt = "2026-11-29T09:34:00Z"
 
 func ptr[T any](v T) *T { return &v }
 
+func findRec(recs []contract.Recommendation, id string) *contract.Recommendation {
+	for i := range recs {
+		if recs[i].ID == id {
+			return &recs[i]
+		}
+	}
+	return nil
+}
+
 // fixedClock always reports the same instant.
 type fixedClock struct{ t time.Time }
 
@@ -519,5 +528,56 @@ func TestAnalyzeFromRawPSINil(t *testing.T) {
 	_, err := AnalyzeFromRawPSI(context.Background(), nil, nil, fixedOpts(t))
 	if CodeOf(err) != contract.CodePSIMalformed {
 		t.Fatalf("CodeOf(error) = %q, want %q", CodeOf(err), contract.CodePSIMalformed)
+	}
+}
+
+// TestInputPageURLPlumbed proves PSI's finalUrl reaches rules.Input.PageURL: the
+// audit items carry no entity verdict and no per-item flag, so only the page-host
+// comparison can classify the GTM asset as third-party.
+func TestInputPageURLPlumbed(t *testing.T) {
+	raw := wordpressRaw()
+	raw.LighthouseResult.FinalURL = "https://example.com/home"
+	raw.LighthouseResult.RequestedURL = "https://example.com/"
+	raw.LighthouseResult.Entities = nil
+	raw.LighthouseResult.Audits["total-byte-weight"] = contract.RawAudit{
+		ID: "total-byte-weight", Score: ptr(0.5),
+		Details: &contract.RawAuditDetails{Items: []contract.RawAuditItem{
+			{URL: ptr("https://www.googletagmanager.com/gtm.js"), TotalBytes: ptr(200000.0)},
+			{URL: ptr("https://example.com/app.css"), TotalBytes: ptr(79000.0)},
+		}},
+	}
+
+	report, err := AnalyzeFromRawPSI(context.Background(), raw, nil, fixedOpts(t))
+	if err != nil {
+		t.Fatalf("AnalyzeFromRawPSI() error = %v", err)
+	}
+	if findRec(report.Recommendations, "wp-reduce-total-bytes") != nil {
+		t.Fatalf("page-host comparison must suppress the framework total-bytes advice: %+v", report.Recommendations)
+	}
+	if findRec(report.Recommendations, "third-party-wordpress-total-byte-weight") == nil {
+		t.Fatalf("recommendations = %+v, want third-party-wordpress-total-byte-weight", report.Recommendations)
+	}
+}
+
+// TestPageURLFallsBackToRequestedURL proves the wiring uses requestedUrl when
+// finalUrl is absent.
+func TestPageURLFallsBackToRequestedURL(t *testing.T) {
+	raw := wordpressRaw()
+	raw.LighthouseResult.RequestedURL = "https://example.com/"
+	raw.LighthouseResult.Entities = nil
+	raw.LighthouseResult.Audits["total-byte-weight"] = contract.RawAudit{
+		ID: "total-byte-weight", Score: ptr(0.5),
+		Details: &contract.RawAuditDetails{Items: []contract.RawAuditItem{
+			{URL: ptr("https://www.googletagmanager.com/gtm.js"), TotalBytes: ptr(200000.0)},
+			{URL: ptr("https://example.com/app.css"), TotalBytes: ptr(79000.0)},
+		}},
+	}
+
+	report, err := AnalyzeFromRawPSI(context.Background(), raw, nil, fixedOpts(t))
+	if err != nil {
+		t.Fatalf("AnalyzeFromRawPSI() error = %v", err)
+	}
+	if findRec(report.Recommendations, "third-party-wordpress-total-byte-weight") == nil {
+		t.Fatalf("requestedUrl fallback not applied, got %+v", report.Recommendations)
 	}
 }

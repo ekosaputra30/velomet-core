@@ -199,12 +199,17 @@ func AnalyzeFromRawPSI(ctx context.Context, raw *contract.RawPSIResponse,
 	}
 	presetID := normalizePreset(opts.PresetID)
 	stacks := detector.Detect(detector.Input{Probe: probe, PSI: raw, PresetID: presetID})
+	pageURL := raw.LighthouseResult.FinalURL
+	if pageURL == "" {
+		pageURL = raw.LighthouseResult.RequestedURL
+	}
 	recs, ruleWarnings := rules.Evaluate(rules.Input{
 		Stacks:   stacks,
 		Audits:   normalized.Audits,
 		Probe:    probe,
 		Entities: raw.LighthouseResult.Entities,
 		PresetID: presetID,
+		PageURL:  pageURL,
 	})
 	end := opts.Clock.Now()
 

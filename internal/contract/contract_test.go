@@ -139,6 +139,20 @@ func TestRawPSIResponseUnmarshal(t *testing.T) {
 	}
 }
 
+// TestIsThirdPartyOmittedDecodesNil proves tri-state decoding: when PSI omits
+// isThirdParty the pointer stays nil instead of fabricating "first party".
+func TestIsThirdPartyOmittedDecodesNil(t *testing.T) {
+	payload := `{"lighthouseResult":{"audits":{"total-byte-weight":{"id":"total-byte-weight","details":{"items":[{"url":"https://www.googletagmanager.com/gtm.js","totalBytes":200000}]}}}}}`
+	var raw RawPSIResponse
+	if err := json.Unmarshal([]byte(payload), &raw); err != nil {
+		t.Fatalf("failed to unmarshal RawPSIResponse: %v", err)
+	}
+	item := raw.LighthouseResult.Audits["total-byte-weight"].Details.Items[0]
+	if item.IsThirdParty != nil {
+		t.Fatalf("omitted isThirdParty decoded as %v, want nil", *item.IsThirdParty)
+	}
+}
+
 func TestRawAuditItemsToleratesObjectShape(t *testing.T) {
 	cases := []struct {
 		name    string
