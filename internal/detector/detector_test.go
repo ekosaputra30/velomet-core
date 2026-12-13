@@ -207,6 +207,93 @@ func TestDetectorPopulatesVersion(t *testing.T) {
 
 func strPtr(value string) *string { return &value }
 
+// TestDetectorReadsProbeCDN pins the last-resort edge signal: a CDN the prober
+// classified only from cf-cache-status still surfaces as a detected stack.
+func TestDetectorReadsProbeCDN(t *testing.T) {
+	probe := &contract.ProbeData{
+		CDN:         "cloudflare",
+		Headers:     map[string]string{"cf-cache-status": "HIT"},
+		HTMLSnippet: "",
+	}
+	stack, ok := findStack(Detect(Input{Probe: probe}), "cloudflare")
+	if !ok {
+		t.Fatal("cloudflare not detected from probe.CDN")
+	}
+	if stack.Confidence != contract.ConfidenceStrongSecondary {
+		t.Errorf("cloudflare confidence = %v, want %v", stack.Confidence, contract.ConfidenceStrongSecondary)
+	}
+	if stack.Source != "http_header" {
+		t.Errorf("cloudflare source = %q, want http_header", stack.Source)
+	}
+	if len(stack.Evidence) == 0 {
+		t.Error("cloudflare evidence is empty")
+	}
+}
+
+// TestDetectorCDNDoesNotOverrideHeader proves the header-derived 0.95 tier wins
+// and only one cloudflare entry exists when both the header and probe.CDN fire.
+func TestDetectorCDNDoesNotOverrideHeader(t *testing.T) {
+	probe := &contract.ProbeData{
+		CDN:     "cloudflare",
+		Headers: map[string]string{"cf-ray": "8f1a2b3c4d5e-SIN"},
+	}
+	got := Detect(Input{Probe: probe})
+	count := 0
+	for _, stack := range got {
+		if stack.ID == "cloudflare" {
+			count++
+		}
+	}
+	if count != 1 {
+		t.Fatalf("detected %d cloudflare entries, want 1: %+v", count, got)
+	}
+	stack, _ := findStack(got, "cloudflare")
+	if stack.Confidence != contract.ConfidenceExplicitStrong {
+		t.Errorf("cloudflare confidence = %v, want %v", stack.Confidence, contract.ConfidenceExplicitStrong)
+	}
+	if stack.Source != "http_header" {
+		t.Errorf("cloudflare source = %q, want http_header", stack.Source)
+	}
+}
+
+// TestManualPresetKeepsNilVersion pins defect A's detector half: a manual
+// --preset override fabricates no version. A nil version is legal and must not
+// disqualify the stack from tier-1 preset rules.
+func TestManualPresetKeepsNilVersion(t *testing.T) {
+	got := Detect(Input{Probe: &contract.ProbeData{}, PresetID: "wordpress"})
+	if len(got) != 1 {
+		t.Fatalf("detected %d stacks, want 1: %+v", len(got), got)
+	}
+	wordpress := got[0]
+	if wordpress.ID != "wordpress" {
+		t.Fatalf("stack ID = %q, want wordpress", wordpress.ID)
+	}
+	if wordpress.Version != nil {
+		t.Fatalf("manual preset fabricated version %q, want nil", *wordpress.Version)
+	}
+	if wordpress.Confidence != contract.ConfidencePresetOverride {
+		t.Errorf("confidence = %v, want %v", wordpress.Confidence, contract.ConfidencePresetOverride)
+	}
+}
+
+// TestPresetOverridePreservesDetectedVersion pins the merge half: applying
+// --preset to an already-detected stack upgrades confidence but never clears or
+// rewrites the real version the probe revealed.
+func TestPresetOverridePreservesDetectedVersion(t *testing.T) {
+	probe := &contract.ProbeData{HTMLSnippet: `<meta name="generator" content="WordPress 6.7">`}
+	got := Detect(Input{Probe: probe, PresetID: "wordpress"})
+	wordpress, ok := findStack(got, "wordpress")
+	if !ok {
+		t.Fatal("wordpress not detected")
+	}
+	if wordpress.Version == nil {
+		t.Fatal("version = nil, want 6.7 preserved through the preset merge")
+	}
+	if *wordpress.Version != "6.7" {
+		t.Fatalf("version = %q, want 6.7", *wordpress.Version)
+	}
+}
+
 func TestPresetOverride(t *testing.T) {
 	fixture := loadCase(t, "wordpress")
 	got := Detect(Input{Probe: fixture.Probe, PSI: fixture.PSI, PresetID: "nextjs"})

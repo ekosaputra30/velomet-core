@@ -22,22 +22,30 @@ var edgeConflictRuleIDs = map[string]bool{
 	"wp-page-cache-plugin": true,
 }
 
-// filterThirdParty suppresses framework-specific advice when most wasted bytes
-// come from third-party domains, replacing it with a recommendation aimed at
-// that overhead. Unknown entities are treated as first-party.
-func filterThirdParty(recs []contract.Recommendation, entities []contract.RawEntity) ([]contract.Recommendation, []string) {
+// edgeConflictAuditIDs lists the audits whose advice conflicts with an edge
+// cache, so every tier producing that advice (generic, stack pack, preset) is
+// suppressed. The rule-ID set stays as the secondary condition.
+var edgeConflictAuditIDs = map[string]bool{
+	"uses-long-cache-ttl": true,
+}
+
+// filterThirdParty suppresses advice when most wasted bytes or time come from
+// third-party domains, replacing it with a recommendation aimed at that
+// overhead. It applies to every source, including lh_pack_fallback.
+func filterThirdParty(recs []contract.Recommendation, entities []contract.RawEntity,
+	pageHost string) ([]contract.Recommendation, []string) {
 	if len(recs) == 0 {
 		return recs, nil
 	}
 	out := make([]contract.Recommendation, 0, len(recs))
 	warnings := []string{}
 	for _, rec := range recs {
-		share := thirdPartyByteShare(rec.OffendingItems, entities)
-		if !isFrameworkSource(rec.Source) || share <= contract.ThirdPartyMajority {
+		share := thirdPartyByteShare(rec.OffendingItems, entities, pageHost)
+		if share <= contract.ThirdPartyMajority {
 			out = append(out, rec)
 			continue
 		}
-		replacement := thirdPartyReplacement(rec, entities, share)
+		replacement := thirdPartyReplacement(rec, entities, pageHost, share)
 		out = append(out, replacement)
 		warnings = append(warnings, fmt.Sprintf(
 			"third-party filter: %.0f%% of wasted bytes are third-party; suppressed %q in favour of %q",
@@ -47,7 +55,7 @@ func filterThirdParty(recs []contract.Recommendation, entities []contract.RawEnt
 }
 
 // edgeConflictGuard suppresses double-caching advice when the prober observed an
-// edge cache header. It reports every detected signal in a single warning.
+// edge cache header. It reports every suppressed ID in one sorted warning.
 func edgeConflictGuard(recs []contract.Recommendation, probe *contract.ProbeData) ([]contract.Recommendation, []string) {
 	if probe == nil || len(recs) == 0 {
 		return recs, nil
@@ -59,7 +67,7 @@ func edgeConflictGuard(recs []contract.Recommendation, probe *contract.ProbeData
 	out := make([]contract.Recommendation, 0, len(recs))
 	suppressed := []string{}
 	for _, rec := range recs {
-		if edgeConflictRuleIDs[rec.ID] {
+		if edgeConflictRuleIDs[rec.ID] || edgeConflictAuditIDs[rec.AuditID] {
 			suppressed = append(suppressed, rec.ID)
 			continue
 		}
@@ -75,19 +83,28 @@ func edgeConflictGuard(recs []contract.Recommendation, probe *contract.ProbeData
 	return out, []string{warning}
 }
 
-func isFrameworkSource(source string) bool {
-	return source == sourceCustomPreset || source == sourceStackPack
+// itemWeight is the share denominator: wasted bytes when known, else total
+// bytes. Never both, which would double-count and can exceed 1.0.
+func itemWeight(item contract.AuditItem) int64 {
+	if item.WastedBytes != nil && *item.WastedBytes > 0 {
+		return *item.WastedBytes
+	}
+	if item.TotalBytes != nil && *item.TotalBytes > 0 {
+		return *item.TotalBytes
+	}
+	return 0
 }
 
-func thirdPartyByteShare(items []contract.AuditItem, entities []contract.RawEntity) float64 {
+func thirdPartyByteShare(items []contract.AuditItem, entities []contract.RawEntity, pageHost string) float64 {
 	var total, third int64
 	for _, item := range items {
-		if item.WastedBytes == nil {
+		weight := itemWeight(item)
+		if weight <= 0 {
 			continue
 		}
-		total += *item.WastedBytes
-		if isThirdPartyItem(item, entities) {
-			third += *item.WastedBytes
+		total += weight
+		if isThirdPartyItem(item, entities, pageHost) {
+			third += weight
 		}
 	}
 	if total <= 0 {
@@ -96,14 +113,14 @@ func thirdPartyByteShare(items []contract.AuditItem, entities []contract.RawEnti
 	return float64(third) / float64(total)
 }
 
-func thirdPartyTimeShare(items []contract.AuditItem, entities []contract.RawEntity) float64 {
+func thirdPartyTimeShare(items []contract.AuditItem, entities []contract.RawEntity, pageHost string) float64 {
 	var total, third float64
 	for _, item := range items {
 		if item.WastedMs == nil || *item.WastedMs <= 0 {
 			continue
 		}
 		total += *item.WastedMs
-		if isThirdPartyItem(item, entities) {
+		if isThirdPartyItem(item, entities, pageHost) {
 			third += *item.WastedMs
 		}
 	}
@@ -113,8 +130,12 @@ func thirdPartyTimeShare(items []contract.AuditItem, entities []contract.RawEnti
 	return clamp01(third / total)
 }
 
-func isThirdPartyItem(item contract.AuditItem, entities []contract.RawEntity) bool {
-	if host := urlHost(item.URL); host != "" {
+// isThirdPartyItem resolves the tri-state flag: the entity table first, then
+// PSI's per-item flag, then the page-host comparison. An empty pageHost keeps
+// the legacy behaviour (unknown hosts are first-party).
+func isThirdPartyItem(item contract.AuditItem, entities []contract.RawEntity, pageHost string) bool {
+	host := urlHost(item.URL)
+	if host != "" {
 		if third, ok := entityThirdParty(host, entities); ok {
 			return third
 		}
@@ -122,7 +143,24 @@ func isThirdPartyItem(item contract.AuditItem, entities []contract.RawEntity) bo
 	if item.IsThirdParty != nil {
 		return *item.IsThirdParty
 	}
-	return false
+	return host != "" && pageHost != "" && !sameSite(host, pageHost)
+}
+
+// sameSite reports whether two hosts belong to the same site by suffix. This is
+// deliberately not a public-suffix implementation; the guard only suppresses
+// above 50% and always warns, so a misclassification stays visible.
+func sameSite(host, pageHost string) bool {
+	if host == "" || pageHost == "" {
+		return false
+	}
+	return host == pageHost ||
+		strings.HasSuffix(host, "."+pageHost) ||
+		strings.HasSuffix(pageHost, "."+host)
+}
+
+// pageHostOf extracts the lower-cased host from a page URL, empty when unknown.
+func pageHostOf(pageURL string) string {
+	return urlHost(&pageURL)
 }
 
 func urlHost(raw *string) string {
@@ -158,14 +196,15 @@ func entityMatchesHost(entity contract.RawEntity, host string) bool {
 	return false
 }
 
-func thirdPartyReplacement(rec contract.Recommendation, entities []contract.RawEntity, byteShare float64) contract.Recommendation {
+func thirdPartyReplacement(rec contract.Recommendation, entities []contract.RawEntity,
+	pageHost string, byteShare float64) contract.Recommendation {
 	items := make([]contract.AuditItem, 0, len(rec.OffendingItems))
 	for _, item := range rec.OffendingItems {
-		if isThirdPartyItem(item, entities) {
+		if isThirdPartyItem(item, entities, pageHost) {
 			items = append(items, item)
 		}
 	}
-	timeShare := thirdPartyTimeShare(rec.OffendingItems, entities)
+	timeShare := thirdPartyTimeShare(rec.OffendingItems, entities, pageHost)
 	impact := contract.ComputeImpactScore(byteShare, timeShare, 1.0)
 	return contract.Recommendation{
 		ID:             fmt.Sprintf("third-party-%s-%s", rec.StackID, rec.AuditID),

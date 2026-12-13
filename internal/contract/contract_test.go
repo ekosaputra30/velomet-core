@@ -139,6 +139,20 @@ func TestRawPSIResponseUnmarshal(t *testing.T) {
 	}
 }
 
+// TestIsThirdPartyOmittedDecodesNil proves tri-state decoding: when PSI omits
+// isThirdParty the pointer stays nil instead of fabricating "first party".
+func TestIsThirdPartyOmittedDecodesNil(t *testing.T) {
+	payload := `{"lighthouseResult":{"audits":{"total-byte-weight":{"id":"total-byte-weight","details":{"items":[{"url":"https://www.googletagmanager.com/gtm.js","totalBytes":200000}]}}}}}`
+	var raw RawPSIResponse
+	if err := json.Unmarshal([]byte(payload), &raw); err != nil {
+		t.Fatalf("failed to unmarshal RawPSIResponse: %v", err)
+	}
+	item := raw.LighthouseResult.Audits["total-byte-weight"].Details.Items[0]
+	if item.IsThirdParty != nil {
+		t.Fatalf("omitted isThirdParty decoded as %v, want nil", *item.IsThirdParty)
+	}
+}
+
 func TestRawAuditItemsToleratesObjectShape(t *testing.T) {
 	cases := []struct {
 		name    string
@@ -240,6 +254,64 @@ func TestClockInterface(t *testing.T) {
 	var clk Clock = fixedClock{t: expected}
 	if got := clk.Now(); !got.Equal(expected) {
 		t.Fatalf("expected %v, got %v", expected, got)
+	}
+}
+
+func TestCLSHundredthsScaleIsOneHundredth(t *testing.T) {
+	if CLSHundredthsScale != 0.01 {
+		t.Fatalf("CLSHundredthsScale = %v, want 0.01", CLSHundredthsScale)
+	}
+	if got := 50 * CLSHundredthsScale; got != 0.5 {
+		t.Fatalf("50 * CLSHundredthsScale = %v, want 0.5", got)
+	}
+}
+
+func TestRawLighthouseDecodesProvenance(t *testing.T) {
+	payload := `{"lighthouseResult":{
+		"fetchTime":"2026-12-05T04:00:00.123Z",
+		"lighthouseVersion":"9.9.9",
+		"finalUrl":"https://example.com/home",
+		"requestedUrl":"https://example.com/",
+		"configSettings":{"locale":"de-DE"}}}`
+	var raw RawPSIResponse
+	if err := json.Unmarshal([]byte(payload), &raw); err != nil {
+		t.Fatalf("failed to unmarshal RawPSIResponse: %v", err)
+	}
+	lh := raw.LighthouseResult
+	if lh.FetchTime != "2026-12-05T04:00:00.123Z" {
+		t.Errorf("fetchTime = %q", lh.FetchTime)
+	}
+	if lh.LighthouseVersion != "9.9.9" {
+		t.Errorf("lighthouseVersion = %q", lh.LighthouseVersion)
+	}
+	if lh.FinalURL != "https://example.com/home" {
+		t.Errorf("finalUrl = %q", lh.FinalURL)
+	}
+	if lh.RequestedURL != "https://example.com/" {
+		t.Errorf("requestedUrl = %q", lh.RequestedURL)
+	}
+	if lh.ConfigSettings == nil || lh.ConfigSettings.Locale != "de-DE" {
+		t.Errorf("configSettings.locale = %+v, want de-DE", lh.ConfigSettings)
+	}
+}
+
+// TestComputeImpactScoreWeightsUnchanged pins the frozen 40/40/20 weights so
+// phase 05 cannot silently re-weight the score.
+func TestComputeImpactScoreWeightsUnchanged(t *testing.T) {
+	if impactPageWeightFloorBytes != 1 {
+		t.Fatalf("impactPageWeightFloorBytes = %d, want 1 (division guard)", impactPageWeightFloorBytes)
+	}
+	if got := ComputeImpactScore(0.5, 0.5, 0.5); got != 50.0 {
+		t.Fatalf("ComputeImpactScore(0.5, 0.5, 0.5) = %v, want exactly 50.0 (weights 40/40/20)", got)
+	}
+	if got := ComputeImpactScore(1, 0, 0); got != 40 {
+		t.Fatalf("byte-only score = %v, want 40", got)
+	}
+	if got := ComputeImpactScore(0, 1, 0); got != 40 {
+		t.Fatalf("time-only score = %v, want 40", got)
+	}
+	if got := ComputeImpactScore(0, 0, 1); got != 20 {
+		t.Fatalf("deficit-only score = %v, want 20", got)
 	}
 }
 

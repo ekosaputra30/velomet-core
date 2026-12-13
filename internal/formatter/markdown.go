@@ -96,12 +96,30 @@ func writeMDStacks(m *mdWriter, r contract.EngineReport) {
 	for _, stack := range r.DetectedStacks {
 		rows = append(rows, []string{
 			stack.ID,
+			versionMarker(stack.Version),
 			stack.Category,
 			fmt.Sprintf("%.2f", stack.Confidence),
 			stack.Source,
+			evidenceLabel(stack.Evidence),
 		})
 	}
-	m.table([]string{"Stack", "Category", "Confidence", "Source"}, rows)
+	m.table([]string{"Stack", "Version", "Category", "Confidence", "Source", "Evidence"}, rows)
+}
+
+// versionMarker renders a detected version, or an em dash when none was found.
+func versionMarker(version *string) string {
+	if version == nil {
+		return "—"
+	}
+	return *version
+}
+
+// evidenceLabel joins evidence entries for a table cell, an em dash when none.
+func evidenceLabel(evidence []string) string {
+	if len(evidence) == 0 {
+		return "—"
+	}
+	return strings.Join(evidence, ", ")
 }
 
 func writeMDScores(m *mdWriter, r contract.EngineReport) {
@@ -126,7 +144,11 @@ func writeMDVitals(m *mdWriter, r contract.EngineReport) {
 }
 
 func writeMDFieldData(m *mdWriter, r contract.EngineReport) {
-	m.heading(2, "Field Data")
+	scope := "page"
+	if r.Metrics.Field.OriginFallback {
+		scope = "origin"
+	}
+	m.heading(2, "Field Data (p75, "+scope+")")
 	m.blank()
 	rows := make([][]string, 0, 5)
 	for _, row := range fieldRows(r) {

@@ -1,6 +1,9 @@
 package normalizer
 
 import (
+	"encoding/json"
+	"math"
+	"os"
 	"strings"
 	"testing"
 
@@ -9,6 +12,7 @@ import (
 
 func f64(v float64) *float64 { return &v }
 func s(v string) *string     { return &v }
+func b(v bool) *bool         { return &v }
 
 func audit(id string) contract.RawAudit {
 	return contract.RawAudit{ID: id, Title: id}
@@ -176,6 +180,116 @@ func TestFieldDataAllCrUXKeys(t *testing.T) {
 	}
 	if field.INP.P75 != 120 || field.TTFB.P75 != 300 {
 		t.Errorf("unexpected field values: inp=%v ttfb=%v", field.INP.P75, field.TTFB.P75)
+	}
+}
+
+func TestFieldCLSIsUnitless(t *testing.T) {
+	cases := []struct {
+		name       string
+		percentile float64
+		want       float64
+	}{
+		{"percentile_50_is_0.50", 50, 0.50},
+		{"percentile_4_is_0.04", 4, 0.04},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			out, err := Normalize(Input{PSI: &contract.RawPSIResponse{
+				LoadingExperience: &contract.RawLoadingExperience{
+					OverallCategory: "FAST",
+					Metrics: map[string]contract.RawMetric{
+						"CUMULATIVE_LAYOUT_SHIFT_SCORE": {Percentile: tc.percentile, Category: "FAST"},
+					},
+				},
+			}})
+			if err != nil {
+				t.Fatalf("Normalize: %v", err)
+			}
+			cls := out.Metrics.Field.CLS
+			if cls == nil {
+				t.Fatal("field CLS is nil")
+			}
+			if math.Abs(cls.P75-tc.want) > 1e-9 {
+				t.Errorf("Field.CLS.P75 = %v, want %v (raw percentile %v)", cls.P75, tc.want, tc.percentile)
+			}
+		})
+	}
+}
+
+// TestFieldCLSFixture proves the repo's own PSI fixture (percentile: 4) lands
+// on CLS 0.04 end-to-end through the normalizer.
+func TestFieldCLSFixture(t *testing.T) {
+	payload, err := os.ReadFile("../test/fixtures/psi_ok_mobile.json")
+	if err != nil {
+		t.Fatalf("read fixture: %v", err)
+	}
+	var raw contract.RawPSIResponse
+	if err := json.Unmarshal(payload, &raw); err != nil {
+		t.Fatalf("unmarshal fixture: %v", err)
+	}
+	out, err := Normalize(Input{PSI: &raw})
+	if err != nil {
+		t.Fatalf("Normalize: %v", err)
+	}
+	cls := out.Metrics.Field.CLS
+	if cls == nil || math.Abs(cls.P75-0.04) > 1e-9 {
+		t.Fatalf("fixture Field.CLS = %+v, want P75 0.04", cls)
+	}
+}
+
+func TestFieldCLSDistributionsScaled(t *testing.T) {
+	out, err := Normalize(Input{PSI: &contract.RawPSIResponse{
+		LoadingExperience: &contract.RawLoadingExperience{
+			OverallCategory: "FAST",
+			Metrics: map[string]contract.RawMetric{
+				"CUMULATIVE_LAYOUT_SHIFT_SCORE": {
+					Percentile: 4, Category: "FAST",
+					Distributions: []contract.RawDistribution{
+						{Min: 0, Max: f64(10), Proportion: 0.82},
+						{Min: 10, Max: nil, Proportion: 0.18},
+					},
+				},
+			},
+		},
+	}})
+	if err != nil {
+		t.Fatalf("Normalize: %v", err)
+	}
+	cls := out.Metrics.Field.CLS
+	if cls == nil || len(cls.Distributions) != 2 {
+		t.Fatalf("field CLS distributions = %+v, want two entries", cls)
+	}
+	first, second := cls.Distributions[0], cls.Distributions[1]
+	if math.Abs(first.Min-0) > 1e-9 || first.Max == nil || math.Abs(*first.Max-0.10) > 1e-9 {
+		t.Errorf("distribution[0] = %+v, want min 0 max 0.10", first)
+	}
+	if math.Abs(second.Min-0.10) > 1e-9 {
+		t.Errorf("distribution[1].Min = %v, want 0.10", second.Min)
+	}
+	if second.Max != nil {
+		t.Errorf("distribution[1].Max = %v, want nil", *second.Max)
+	}
+}
+
+// TestLabCLSUnchanged proves the lab CLS audit is already unitless and must not
+// be rescaled by the field-metric fix.
+func TestLabCLSUnchanged(t *testing.T) {
+	out, err := Normalize(Input{PSI: &contract.RawPSIResponse{
+		LighthouseResult: contract.RawLighthouseResult{Audits: map[string]contract.RawAudit{
+			"cumulative-layout-shift": {ID: "cumulative-layout-shift", NumericValue: f64(0.0)},
+		}},
+		LoadingExperience: &contract.RawLoadingExperience{
+			OverallCategory: "FAST",
+			Metrics: map[string]contract.RawMetric{
+				"CUMULATIVE_LAYOUT_SHIFT_SCORE": {Percentile: 50, Category: "FAST"},
+			},
+		},
+	}})
+	if err != nil {
+		t.Fatalf("Normalize: %v", err)
+	}
+	if out.Metrics.Lab.CLS == nil || *out.Metrics.Lab.CLS != 0.0 {
+		t.Fatalf("Lab.CLS = %v, want 0.00", out.Metrics.Lab.CLS)
 	}
 }
 
@@ -378,6 +492,63 @@ func contains(values []string, want string) bool {
 	return false
 }
 
+// TestTopNItemsSortByEffectiveBytes proves total-byte-weight items survive the
+// top-N truncation on size (totalBytes), not on the presence of wastedBytes.
+func TestTopNItemsSortByEffectiveBytes(t *testing.T) {
+	items := make([]contract.RawAuditItem, 0, 12)
+	for i := 0; i < 12; i++ {
+		items = append(items, contract.RawAuditItem{
+			URL: s("https://example.com/asset-" + string(rune('a'+i))), TotalBytes: f64(float64(1000 * (i + 1))),
+		})
+	}
+	out, err := Normalize(Input{PSI: &contract.RawPSIResponse{
+		LighthouseResult: contract.RawLighthouseResult{Audits: map[string]contract.RawAudit{
+			"total-byte-weight": {ID: "total-byte-weight", Details: &contract.RawAuditDetails{Items: items}},
+		}},
+	}})
+	if err != nil {
+		t.Fatalf("Normalize: %v", err)
+	}
+	got := out.Audits[0].Items
+	if len(got) != contract.TopNItems {
+		t.Fatalf("kept %d items, want %d", len(got), contract.TopNItems)
+	}
+	for i, item := range got {
+		want := int64(1000 * (12 - i))
+		if item.TotalBytes == nil || *item.TotalBytes != want {
+			t.Fatalf("item[%d].totalBytes = %v, want %d (largest ten by size)", i, item.TotalBytes, want)
+		}
+	}
+}
+
+// TestTopNStableTieBreak pins the URL then selector tie-break for equal
+// effective bytes.
+func TestTopNStableTieBreak(t *testing.T) {
+	items := []contract.RawAuditItem{
+		{URL: s("https://b.example/x.css"), NodeSelector: s("div#b"), TotalBytes: f64(100)},
+		{URL: s("https://a.example/x.css"), NodeSelector: s("div#z"), TotalBytes: f64(100)},
+		{URL: s("https://a.example/x.css"), NodeSelector: s("div#a"), TotalBytes: f64(100)},
+	}
+	out, err := Normalize(Input{PSI: &contract.RawPSIResponse{
+		LighthouseResult: contract.RawLighthouseResult{Audits: map[string]contract.RawAudit{
+			"total-byte-weight": {ID: "total-byte-weight", Details: &contract.RawAuditDetails{Items: items}},
+		}},
+	}})
+	if err != nil {
+		t.Fatalf("Normalize: %v", err)
+	}
+	got := out.Audits[0].Items
+	if deref(got[0].URL) != "https://a.example/x.css" || deref(got[0].NodeSelector) != "div#a" {
+		t.Fatalf("item[0] = %q/%q, want a.example/div#a", deref(got[0].URL), deref(got[0].NodeSelector))
+	}
+	if deref(got[1].URL) != "https://a.example/x.css" || deref(got[1].NodeSelector) != "div#z" {
+		t.Fatalf("item[1] = %q/%q, want a.example/div#z", deref(got[1].URL), deref(got[1].NodeSelector))
+	}
+	if deref(got[2].URL) != "https://b.example/x.css" {
+		t.Fatalf("item[2].url = %q, want b.example", deref(got[2].URL))
+	}
+}
+
 func TestMetricSavingsFromOverallSavings(t *testing.T) {
 	out, err := Normalize(Input{PSI: &contract.RawPSIResponse{
 		LighthouseResult: contract.RawLighthouseResult{Audits: map[string]contract.RawAudit{
@@ -413,7 +584,7 @@ func TestAuditItemConversion(t *testing.T) {
 				Details: &contract.RawAuditDetails{Items: []contract.RawAuditItem{
 					{
 						URL: s("https://example.com/a.js"), Entity: s("example.com"),
-						IsThirdParty: false, TotalBytes: f64(24500.5),
+						IsThirdParty: b(false), TotalBytes: f64(24500.5),
 						WastedBytes: f64(14500.75), WastedMs: f64(320.5),
 						NodeSelector: s("link[rel=preload]"),
 					},
@@ -439,5 +610,26 @@ func TestAuditItemConversion(t *testing.T) {
 	}
 	if deref(item.Entity) != "example.com" || deref(item.NodeSelector) != "link[rel=preload]" {
 		t.Errorf("unexpected item: %+v", item)
+	}
+}
+
+// TestIsThirdPartyPreservedAsNil proves the normalizer copies the tri-state
+// pointer instead of fabricating a non-nil false when PSI omitted the field.
+func TestIsThirdPartyPreservedAsNil(t *testing.T) {
+	out, err := Normalize(Input{PSI: &contract.RawPSIResponse{
+		LighthouseResult: contract.RawLighthouseResult{Audits: map[string]contract.RawAudit{
+			"total-byte-weight": {
+				ID: "total-byte-weight",
+				Details: &contract.RawAuditDetails{Items: []contract.RawAuditItem{
+					{URL: s("https://www.googletagmanager.com/gtm.js"), TotalBytes: f64(200000)},
+				}},
+			},
+		}},
+	}})
+	if err != nil {
+		t.Fatalf("Normalize: %v", err)
+	}
+	if item := out.Audits[0].Items[0]; item.IsThirdParty != nil {
+		t.Fatalf("normalised IsThirdParty = %v, want nil (unknown preserved)", *item.IsThirdParty)
 	}
 }

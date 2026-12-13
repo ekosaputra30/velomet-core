@@ -3,6 +3,7 @@ package formatter
 import (
 	"fmt"
 	"io"
+	"math"
 	"strconv"
 	"strings"
 
@@ -167,7 +168,15 @@ func formatInt(v float64) string {
 	return out.String()
 }
 
-func formatFloatTrim(v float64) string { return strconv.FormatFloat(v, 'f', -1, 64) }
+// formatFloatTrim rounds to at most one decimal place and drops the trailing
+// ".0" so impact scores render as "42", "40.4" or "10".
+func formatFloatTrim(v float64) string {
+	rounded := math.Round(v*10) / 10
+	if rounded == math.Trunc(rounded) {
+		return strconv.FormatFloat(rounded, 'f', 0, 64)
+	}
+	return strconv.FormatFloat(rounded, 'f', 1, 64)
+}
 
 // sanitizeASCII replaces every non-ASCII rune with '?' so pretty output never
 // shifts alignment under different terminal encodings.

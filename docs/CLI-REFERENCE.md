@@ -1,6 +1,15 @@
 # velomet CLI Reference
 
-Complete command-line reference for `velomet` v0.1.0.
+Complete command-line reference for `velomet` v0.1.1.
+
+> **Changed in 0.1.1.** Field CLS is now unitless (CrUX hundredths are converted
+> once, at the boundary): `percentile: 50` renders `0.50`, not `50.00`. The
+> stack tables gained `Version` and `Evidence` columns. `impactScore` is now
+> measured against **page weight** rather than the audit's own top-10 total, so
+> absolute values are lower and **not comparable to `0.1.0`** — the ordering is
+> the contract, not the magnitude. The field-data header states its scope
+> (`p75, page` or `p75, origin`). No schema change: `engine-report.v1` stays
+> `1.0.0`.
 
 > Every example below uses `https://example.com`. It is a real public URL and the
 > commands are copy-paste runnable, but replace it with the public URL you
@@ -154,6 +163,19 @@ Human-readable ASCII report for a terminal. Sections include detected stacks,
 category scores, lab Core Web Vitals, optional CrUX field data, and ranked
 recommendations with recipe steps.
 
+The **Detected Stacks** table renders `Version` and `Evidence` alongside the
+stack, category, confidence and source: a stack whose version was recovered from
+a `?ver=` core asset or a `meta-generator` tag shows it, and a stack with no
+known version shows `-`. Field data (CrUX p75) is scoped explicitly: the header
+reads `FIELD DATA (p75, page)` for page data or `(p75, origin)` when only origin
+data is available. Field CLS is unitless (`0.50`, not `50.00`).
+
+`impactScore` in the **Recommendations** section is page-weight-relative — it
+measures absolute savings against the audited page's total bytes, rounded to at
+most one decimal (`42`, `22.9`). Because the denominator changed in 0.1.1,
+scores are lower than in 0.1.0 and are not directly comparable across versions;
+the ranking order is stable and is the intended contract.
+
 ```sh
 velomet analyze https://example.com --format pretty
 ```
@@ -184,7 +206,11 @@ velomet analyze https://example.com --format json > report.json
 ### `md`
 
 A GitHub-Flavored Markdown document. Every recommendation keeps its complete
-recipe as a numbered list; nothing is truncated.
+recipe as a numbered list; nothing is truncated. Like `pretty`, the **Detected
+Stacks** table includes `Version` and `Evidence` columns (an em dash `—` when a
+version is unknown), the field-data heading states its scope (`(p75, page)` or
+`(p75, origin)`), and `impactScore` is page-weight-relative and rounded to at
+most one decimal.
 
 ```sh
 velomet analyze https://example.com --format md > report.md

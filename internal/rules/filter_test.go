@@ -21,6 +21,15 @@ func auditItem(rawURL string, wastedBytes int64, third *bool) contract.AuditItem
 	}
 }
 
+// totalItem builds a totalBytes-only item, the shape total-byte-weight emits.
+func totalItem(rawURL string, totalBytes int64, third *bool) contract.AuditItem {
+	return contract.AuditItem{
+		URL:          strPtr(rawURL),
+		TotalBytes:   int64Ptr(totalBytes),
+		IsThirdParty: third,
+	}
+}
+
 func frameworkRec(id, stackID, auditID, source string, items ...contract.AuditItem) contract.Recommendation {
 	return contract.Recommendation{
 		ID:             id,
@@ -54,7 +63,7 @@ func TestThirdParty80Pct(t *testing.T) {
 		auditItem("https://www.googletagmanager.com/gtag/js", 8000, nil),
 	)
 
-	got, warnings := filterThirdParty([]contract.Recommendation{rec}, entities)
+	got, warnings := filterThirdParty([]contract.Recommendation{rec}, entities, "")
 	if len(got) != 1 {
 		t.Fatalf("got %d recommendations, want 1", len(got))
 	}
@@ -91,7 +100,7 @@ func TestFirstParty90Pct(t *testing.T) {
 		auditItem("https://www.googletagmanager.com/gtag/js", 1000, nil),
 	)
 
-	got, warnings := filterThirdParty([]contract.Recommendation{rec}, entities)
+	got, warnings := filterThirdParty([]contract.Recommendation{rec}, entities, "")
 	if len(got) != 1 || got[0].ID != rec.ID {
 		t.Fatalf("first-party majority must retain the framework recommendation, got %+v", got)
 	}
@@ -113,7 +122,7 @@ func TestExactFiftyFifty(t *testing.T) {
 		auditItem("https://www.googletagmanager.com/gtag/js", 5000, nil),
 	)
 
-	got, warnings := filterThirdParty([]contract.Recommendation{rec}, entities)
+	got, warnings := filterThirdParty([]contract.Recommendation{rec}, entities, "")
 	if len(got) != 1 || got[0].ID != rec.ID {
 		t.Fatalf("exactly 50/50 must be retained (threshold is strictly > 0.50), got %+v", got)
 	}
@@ -128,7 +137,7 @@ func TestFiftyOneSuppressed(t *testing.T) {
 		auditItem("https://cdn.thirdparty.test/tracker.js", 5100, boolPtr(true)),
 	)
 
-	got, warnings := filterThirdParty([]contract.Recommendation{rec}, nil)
+	got, warnings := filterThirdParty([]contract.Recommendation{rec}, nil, "")
 	if len(got) != 1 {
 		t.Fatalf("got %d recommendations, want 1", len(got))
 	}
@@ -152,7 +161,7 @@ func TestUnknownEntity(t *testing.T) {
 		auditItem("https://www.googletagmanager.com/gtag/js", 1000, nil),
 	)
 
-	got, warnings := filterThirdParty([]contract.Recommendation{rec}, entities)
+	got, warnings := filterThirdParty([]contract.Recommendation{rec}, entities, "")
 	if len(got) != 1 || got[0].ID != rec.ID {
 		t.Fatalf("unknown entity must count as first-party and retain advice, got %+v", got)
 	}
@@ -260,26 +269,16 @@ func TestEdgeConflictRegistryMatchesPresets(t *testing.T) {
 	}
 }
 
-func TestFallbackNeverFiltered(t *testing.T) {
-	rec := frameworkRec("generic-unused-javascript", genericStackID, "unused-javascript", sourceFallback,
-		auditItem("https://example.com/app.js", 1000, nil),
-		auditItem("https://cdn.thirdparty.test/tracker.js", 9000, boolPtr(true)),
-	)
-	got, warnings := filterThirdParty([]contract.Recommendation{rec}, nil)
-	if len(got) != 1 || got[0].ID != rec.ID {
-		t.Fatalf("lh_pack_fallback advice must never be suppressed, got %+v", got)
-	}
-	if len(warnings) != 0 {
-		t.Errorf("unexpected warnings: %v", warnings)
-	}
-}
+// TestFallbackNeverFiltered is obsolete: decision 1 removed the source
+// exemption. TestFilterAppliesToFallbackSource and TestFallbackRecIsFiltered
+// guard the new contract.
 
 func TestNoWastedBytesRetained(t *testing.T) {
 	rec := frameworkRec("nextjs-unused-javascript", "nextjs", "unused-javascript", sourceCustomPreset,
 		auditItem("https://example.com/app.js", 0, nil),
 		auditItem("https://cdn.thirdparty.test/tracker.js", 0, boolPtr(true)),
 	)
-	got, _ := filterThirdParty([]contract.Recommendation{rec}, nil)
+	got, _ := filterThirdParty([]contract.Recommendation{rec}, nil, "")
 	if len(got) != 1 || got[0].ID != rec.ID {
 		t.Fatalf("zero wasted bytes must not trigger the filter, got %+v", got)
 	}
@@ -293,7 +292,7 @@ func TestEntityDomainMatching(t *testing.T) {
 		auditItem("https://deep.cdn.thirdparty.test/tracker.js", 9000, nil),
 		auditItem("https://example.com/app.js", 1000, nil),
 	)
-	got, warnings := filterThirdParty([]contract.Recommendation{rec}, entities)
+	got, warnings := filterThirdParty([]contract.Recommendation{rec}, entities, "")
 	if len(got) != 1 || got[0].ID == rec.ID {
 		t.Fatalf("wildcard entity domain must classify the host as third-party, got %+v", got)
 	}
@@ -307,7 +306,7 @@ func TestUnparseableURLFallsBackToFlag(t *testing.T) {
 		auditItem("://not-a-url", 1000, nil),
 		auditItem("https://cdn.thirdparty.test/tracker.js", 9000, boolPtr(true)),
 	)
-	got, _ := filterThirdParty([]contract.Recommendation{rec}, nil)
+	got, _ := filterThirdParty([]contract.Recommendation{rec}, nil, "")
 	if len(got) != 1 || got[0].ID == rec.ID {
 		t.Fatalf("unparseable URL must defer to IsThirdParty, got %+v", got)
 	}
@@ -320,7 +319,7 @@ func TestReplacementTimeShare(t *testing.T) {
 	firstParty.WastedMs = f64Ptr(500)
 	rec := frameworkRec("nextjs-unused-javascript", "nextjs", "unused-javascript", sourceCustomPreset,
 		firstParty, thirdParty)
-	got, _ := filterThirdParty([]contract.Recommendation{rec}, nil)
+	got, _ := filterThirdParty([]contract.Recommendation{rec}, nil, "")
 	if len(got) != 1 {
 		t.Fatalf("got %d recommendations, want 1", len(got))
 	}
@@ -330,5 +329,196 @@ func TestReplacementTimeShare(t *testing.T) {
 	}
 	if got[0].Priority != contract.PriorityCritical {
 		t.Errorf("priority = %q, want %q", got[0].Priority, contract.PriorityCritical)
+	}
+}
+
+// TestFallbackRecIsFiltered proves decision 1: the lh_pack_fallback source is no
+// longer exempt, so a majority third-party audit is replaced with neutral advice.
+func TestFallbackRecIsFiltered(t *testing.T) {
+	rec := frameworkRec("generic-total-byte-weight", genericStackID, "total-byte-weight", sourceFallback,
+		totalItem("https://www.googletagmanager.com/gtm.js", 200000, boolPtr(true)),
+		totalItem("https://example.com/app.css", 79000, boolPtr(false)),
+	)
+	got, warnings := filterThirdParty([]contract.Recommendation{rec}, nil, "https://example.com")
+	if len(got) != 1 {
+		t.Fatalf("got %d recommendations, want 1", len(got))
+	}
+	if got[0].ID != "third-party-generic-total-byte-weight" {
+		t.Fatalf("replacement id = %q, want third-party-generic-total-byte-weight", got[0].ID)
+	}
+	if got[0].Source != sourceFallback {
+		t.Errorf("replacement source = %q, want %q", got[0].Source, sourceFallback)
+	}
+	if len(warnings) != 1 || !strings.Contains(warnings[0], "third-party filter") {
+		t.Errorf("warnings = %v, want one third-party filter warning", warnings)
+	}
+}
+
+// TestFilterAppliesToFallbackSource proves the removed exemption does not
+// over-fire: a fallback recommendation with no third-party items is kept as-is.
+func TestFilterAppliesToFallbackSource(t *testing.T) {
+	rec := frameworkRec("generic-unused-css-rules", genericStackID, "unused-css-rules", sourceFallback,
+		totalItem("https://example.com/app.css", 79000, boolPtr(false)),
+	)
+	got, warnings := filterThirdParty([]contract.Recommendation{rec}, nil, "https://example.com")
+	if len(got) != 1 || got[0].ID != rec.ID {
+		t.Fatalf("fallback with zero third-party share must be kept, got %+v", got)
+	}
+	if len(warnings) != 0 {
+		t.Errorf("unexpected warnings: %v", warnings)
+	}
+}
+
+// TestTotalBytesOnlyAuditComputesShare proves decision 2: the share denominator
+// falls back to totalBytes when wastedBytes is absent.
+func TestTotalBytesOnlyAuditComputesShare(t *testing.T) {
+	rec := frameworkRec("nextjs-total", "nextjs", "total-byte-weight", sourceCustomPreset,
+		totalItem("https://www.googletagmanager.com/gtm.js", 200000, boolPtr(true)),
+		totalItem("https://example.com/app.css", 79000, boolPtr(false)),
+	)
+	share := thirdPartyByteShare(rec.OffendingItems, nil, "https://example.com")
+	if math.Abs(share-0.7168458781362007) > 1e-9 {
+		t.Fatalf("thirdPartyByteShare = %v, want ~0.717", share)
+	}
+	if got := itemWeight(contract.AuditItem{}); got != 0 {
+		t.Errorf("itemWeight(zero item) = %d, want 0", got)
+	}
+}
+
+// TestUnknownHostComparedToPageHost proves decision 3: no entity verdict and no
+// per-item flag classifies an unknown host against the audited page host.
+func TestUnknownHostComparedToPageHost(t *testing.T) {
+	item := totalItem("https://www.googletagmanager.com/gtm.js", 200000, nil)
+	if !isThirdPartyItem(item, nil, "onelifeadventures.com") {
+		t.Fatal("unknown host www.googletagmanager.com must be third-party against onelifeadventures.com")
+	}
+}
+
+func TestSameHostStaysFirstParty(t *testing.T) {
+	item := totalItem("https://www.onelifeadventures.com/app.js", 200000, nil)
+	if isThirdPartyItem(item, nil, "onelifeadventures.com") {
+		t.Fatal("subdomain of the page host must stay first-party")
+	}
+}
+
+func TestEmptyPageURLKeepsLegacyBehaviour(t *testing.T) {
+	item := totalItem("https://www.googletagmanager.com/gtm.js", 200000, nil)
+	if isThirdPartyItem(item, nil, "") {
+		t.Fatal("empty page host must reproduce the legacy unknown => first-party behaviour")
+	}
+}
+
+func TestSameSiteSuffixMatches(t *testing.T) {
+	cases := []struct {
+		name     string
+		host     string
+		pageHost string
+		want     bool
+	}{
+		{"exact", "example.com", "example.com", true},
+		{"child", "www.example.com", "example.com", true},
+		{"parent", "example.com", "www.example.com", true},
+		{"sibling", "cdn.example.com", "www.example.com", false},
+		{"different_registrable", "evil.co.uk", "example.co.uk", false},
+		{"empty_host", "", "example.com", false},
+		{"empty_page", "example.com", "", false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := sameSite(tc.host, tc.pageHost); got != tc.want {
+				t.Errorf("sameSite(%q, %q) = %v, want %v", tc.host, tc.pageHost, got, tc.want)
+			}
+		})
+	}
+}
+
+// TestEdgeGuardSuppressesByAuditID proves decision 5: every cache advice is
+// suppressed by audit ID regardless of tier, with one sorted warning.
+func TestEdgeGuardSuppressesByAuditID(t *testing.T) {
+	recs := []contract.Recommendation{
+		frameworkRec("generic-uses-long-cache-ttl", genericStackID, "uses-long-cache-ttl", sourceFallback),
+		frameworkRec("psi-wordpress-uses-long-cache-ttl", "wordpress", "uses-long-cache-ttl", sourceStackPack),
+		frameworkRec("wp-page-cache-plugin", "wordpress", "uses-long-cache-ttl", sourceCustomPreset),
+	}
+	got, warnings := edgeConflictGuard(recs, &contract.ProbeData{
+		Headers: map[string]string{"CF-Cache-Status": "HIT"},
+	})
+	if len(got) != 0 {
+		t.Fatalf("got %d recommendations, want all cache advice suppressed: %+v", len(got), got)
+	}
+	if len(warnings) != 1 {
+		t.Fatalf("got %d warnings, want exactly 1: %v", len(warnings), warnings)
+	}
+	want := []string{"generic-uses-long-cache-ttl", "psi-wordpress-uses-long-cache-ttl", "wp-page-cache-plugin"}
+	last := -1
+	for _, id := range want {
+		idx := strings.Index(warnings[0], id)
+		if idx < 0 {
+			t.Fatalf("warning %q does not list %q", warnings[0], id)
+		}
+		if idx < last {
+			t.Fatalf("warning IDs are not sorted: %q", warnings[0])
+		}
+		last = idx
+	}
+}
+
+func TestEdgeGuardKeepsUnrelatedRecs(t *testing.T) {
+	recs := []contract.Recommendation{
+		frameworkRec("generic-uses-long-cache-ttl", genericStackID, "uses-long-cache-ttl", sourceFallback),
+		frameworkRec("generic-unused-css-rules", genericStackID, "unused-css-rules", sourceFallback),
+	}
+	got, warnings := edgeConflictGuard(recs, &contract.ProbeData{
+		Headers: map[string]string{"cf-cache-status": "HIT"},
+	})
+	if len(got) != 1 || got[0].AuditID != "unused-css-rules" {
+		t.Fatalf("unrelated recommendation must survive, got %+v", got)
+	}
+	if len(warnings) != 1 || !strings.Contains(warnings[0], "generic-uses-long-cache-ttl") {
+		t.Fatalf("warnings = %v, want one warning listing the cache recommendation", warnings)
+	}
+}
+
+// TestThirdPartyGuardNeverSuppressesBelowThreshold pins the strict > 0.50 rule.
+func TestThirdPartyGuardNeverSuppressesBelowThreshold(t *testing.T) {
+	rec := frameworkRec("generic-total-byte-weight", genericStackID, "total-byte-weight", sourceFallback,
+		totalItem("https://cdn.thirdparty.test/a.js", 5000, boolPtr(true)),
+		totalItem("https://example.com/a.css", 5000, boolPtr(false)),
+	)
+	got, warnings := filterThirdParty([]contract.Recommendation{rec}, nil, "https://example.com")
+	if len(got) != 1 || got[0].ID != rec.ID {
+		t.Fatalf("share == 0.50 must keep the original recommendation, got %+v", got)
+	}
+	if len(warnings) != 0 {
+		t.Errorf("unexpected warnings: %v", warnings)
+	}
+}
+
+// TestPresetRecHasNoThirdPartyItems proves a custom_preset recommendation never
+// carries a third-party item once the guard replaces it.
+func TestPresetRecHasNoThirdPartyItems(t *testing.T) {
+	entities := []contract.RawEntity{
+		{Name: "Google Tag Manager", IsFirstParty: false, Domains: []string{"googletagmanager.com"}},
+	}
+	rec := frameworkRec("wp-split-plugin-css", "wordpress", "unused-css-rules", sourceCustomPreset,
+		auditItem("https://example.com/wp-content/plugins/woo/style.css", 1000, boolPtr(false)),
+		auditItem("https://www.googletagmanager.com/gtm.js", 9000, boolPtr(true)),
+	)
+	got, _ := filterThirdParty([]contract.Recommendation{rec}, entities, "https://example.com")
+	if len(got) != 1 {
+		t.Fatalf("got %d recommendations, want 1", len(got))
+	}
+	if got[0].Source == sourceCustomPreset {
+		t.Fatalf("source = %q, want the third-party replacement", got[0].Source)
+	}
+	for _, out := range got {
+		if out.Source != sourceCustomPreset {
+			continue
+		}
+		for _, item := range out.OffendingItems {
+			if urlHost(item.URL) == "www.googletagmanager.com" {
+				t.Errorf("custom_preset recommendation %q still contains a third-party item", out.ID)
+			}
+		}
 	}
 }

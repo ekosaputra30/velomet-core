@@ -136,14 +136,14 @@ func overallCategory(raw string) string {
 }
 
 func applyFieldMetrics(field *contract.FieldMetrics, metrics map[string]contract.RawMetric) {
-	field.LCP = fieldMetricFor(metrics, "LARGEST_CONTENTFUL_PAINT_MS")
-	field.INP = fieldMetricFor(metrics, "INTERACTION_TO_NEXT_PAINT")
-	field.CLS = fieldMetricFor(metrics, "CUMULATIVE_LAYOUT_SHIFT_SCORE")
-	field.FCP = fieldMetricFor(metrics, "FIRST_CONTENTFUL_PAINT_MS")
-	field.TTFB = fieldMetricFor(metrics, "EXPERIMENTAL_TIME_TO_FIRST_BYTE")
+	field.LCP = fieldMetricFor(metrics, "LARGEST_CONTENTFUL_PAINT_MS", 1.0)
+	field.INP = fieldMetricFor(metrics, "INTERACTION_TO_NEXT_PAINT", 1.0)
+	field.CLS = fieldMetricFor(metrics, "CUMULATIVE_LAYOUT_SHIFT_SCORE", contract.CLSHundredthsScale)
+	field.FCP = fieldMetricFor(metrics, "FIRST_CONTENTFUL_PAINT_MS", 1.0)
+	field.TTFB = fieldMetricFor(metrics, "EXPERIMENTAL_TIME_TO_FIRST_BYTE", 1.0)
 }
 
-func fieldMetricFor(metrics map[string]contract.RawMetric, key string) *contract.FieldMetric {
+func fieldMetricFor(metrics map[string]contract.RawMetric, key string, scale float64) *contract.FieldMetric {
 	raw, ok := metrics[key]
 	if !ok {
 		return nil
@@ -151,10 +151,19 @@ func fieldMetricFor(metrics map[string]contract.RawMetric, key string) *contract
 	distributions := make([]contract.FieldDistribution, 0, len(raw.Distributions))
 	for _, dist := range raw.Distributions {
 		distributions = append(distributions, contract.FieldDistribution{
-			Min: dist.Min, Max: dist.Max, Proportion: dist.Proportion,
+			Min: dist.Min * scale, Max: scalePtr(dist.Max, scale), Proportion: dist.Proportion,
 		})
 	}
-	return &contract.FieldMetric{P75: raw.Percentile, Category: raw.Category, Distributions: distributions}
+	return &contract.FieldMetric{P75: raw.Percentile * scale, Category: raw.Category,
+		Distributions: distributions}
+}
+
+func scalePtr(value *float64, scale float64) *float64 {
+	if value == nil {
+		return nil
+	}
+	scaled := *value * scale
+	return &scaled
 }
 
 func normalizeAudits(audits map[string]contract.RawAudit) []contract.Audit {
@@ -193,7 +202,7 @@ func normalizeItems(details *contract.RawAuditDetails) []contract.AuditItem {
 		items = append(items, contract.AuditItem{
 			URL:          raw.URL,
 			Entity:       raw.Entity,
-			IsThirdParty: boolPtr(raw.IsThirdParty),
+			IsThirdParty: raw.IsThirdParty,
 			TotalBytes:   roundBytes(raw.TotalBytes),
 			WastedBytes:  roundBytes(raw.WastedBytes),
 			WastedMs:     raw.WastedMs,
@@ -207,17 +216,28 @@ func normalizeItems(details *contract.RawAuditDetails) []contract.AuditItem {
 	return items
 }
 
+// itemLess orders by effective bytes desc (wastedBytes else totalBytes), then
+// URL then selector, so total-byte-weight items survive truncation on size.
 func itemLess(a, b contract.AuditItem) bool {
-	if (a.WastedBytes == nil) != (b.WastedBytes == nil) {
-		return a.WastedBytes != nil
-	}
-	if a.WastedBytes != nil && *a.WastedBytes != *b.WastedBytes {
-		return *a.WastedBytes > *b.WastedBytes
+	if effectiveBytes(a) != effectiveBytes(b) {
+		return effectiveBytes(a) > effectiveBytes(b)
 	}
 	if deref(a.URL) != deref(b.URL) {
 		return deref(a.URL) < deref(b.URL)
 	}
 	return deref(a.NodeSelector) < deref(b.NodeSelector)
+}
+
+// effectiveBytes is the recoverable-or-present size: wastedBytes when known,
+// else totalBytes.
+func effectiveBytes(item contract.AuditItem) int64 {
+	if item.WastedBytes != nil && *item.WastedBytes > 0 {
+		return *item.WastedBytes
+	}
+	if item.TotalBytes != nil && *item.TotalBytes > 0 {
+		return *item.TotalBytes
+	}
+	return 0
 }
 
 func deref(value *string) string {
@@ -233,10 +253,6 @@ func roundBytes(value *float64) *int64 {
 	}
 	rounded := int64(math.Round(*value))
 	return &rounded
-}
-
-func boolPtr(value bool) *bool {
-	return &value
 }
 
 func normalizePageSummary(audits map[string]contract.RawAudit, warnings *[]string) contract.PageSummary {

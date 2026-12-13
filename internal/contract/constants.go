@@ -7,6 +7,10 @@ const (
 	TopNItems          = 10
 	ThirdPartyMajority = 0.50
 
+	// CLSHundredthsScale converts CrUX CLS (reported in hundredths) to the
+	// unitless score Lighthouse reports for the same metric.
+	CLSHundredthsScale = 0.01
+
 	GradeA  = "A"
 	GradeB  = "B"
 	GradeC  = "C"
@@ -49,6 +53,10 @@ const (
 	DisplayModeInformative   = "informative"
 	DisplayModeNotApplicable = "notApplicable"
 	DisplayModeError         = "error"
+
+	// impactPageWeightFloorBytes guards the page-weight division when an audit
+	// item and the page weight are both non-positive.
+	impactPageWeightFloorBytes = 1
 )
 
 // GradeForScore maps a nullable 0..100 score to its deterministic letter grade.

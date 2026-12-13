@@ -3,6 +3,8 @@ package formatter
 import (
 	"bytes"
 	"errors"
+	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -20,11 +22,14 @@ fetched    2026-11-29T09:34:00Z   duration 1.8s
 psi 5.0   lighthouse 12.6.0   schema 1.0.0
 
 DETECTED STACKS
-  stack       category  confidence  source           evidence
-  wordpress   cms       1.00        manual_override  --preset wordpress
-  php         backend   0.70        http_header      x-powered-by: PHP
-  cloudflare  edge      0.50        http_header      server: cloudflare,
-                                                     cf-ray
+  stack       version  category  confidence  source           evidence
+  wordpress   -        cms       1.00        manual_override  --preset
+                                                              wordpress
+  php         -        backend   0.70        http_header      x-powered-by:
+                                                              PHP
+  cloudflare  -        edge      0.50        http_header      server:
+                                                              cloudflare,
+                                                              cf-ray
 
 SCORE
   performance     68     C
@@ -83,6 +88,33 @@ func TestGoldenPretty(t *testing.T) {
 	out := renderPretty(t, wordpressReport())
 	if string(out) != goldenPretty {
 		t.Fatalf("golden mismatch\n--- got ---\n%s\n--- want ---\n%s", out, goldenPretty)
+	}
+}
+
+// TestPrettyGoldenReference freezes the reference report in pretty output,
+// proving the rounded fractions render at one decimal place.
+func TestPrettyGoldenReference(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("testdata", "report_reference.golden.txt"))
+	if err != nil {
+		t.Fatalf("read golden: %v", err)
+	}
+	out := renderPretty(t, referenceReport())
+	if string(out) != string(data) {
+		t.Fatalf("golden mismatch\n--- got ---\n%s\n--- want ---\n%s", out, data)
+	}
+}
+
+// TestPrettyImpactRenderedRoundedGolden proves the two fractional impact scores
+// render as the rounded fractions, matching the markdown path.
+func TestPrettyImpactRenderedRoundedGolden(t *testing.T) {
+	out := string(renderPretty(t, referenceReport()))
+	for _, want := range []string{"impact 42   ", "impact 22.9 "} {
+		if !strings.Contains(out, want) {
+			t.Errorf("pretty output missing %q:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "41.985") {
+		t.Error("pretty output leaked full float precision")
 	}
 }
 
@@ -189,6 +221,23 @@ func TestResultLineStatesExitOutcome(t *testing.T) {
 		if !strings.Contains(result, want) {
 			t.Errorf("RESULT line %q missing %q", result, want)
 		}
+	}
+}
+
+func TestPrettyStackTableRendersVersion(t *testing.T) {
+	report := contract.NewEmptyReport()
+	report.DetectedStacks = []contract.DetectedStack{
+		{
+			ID: "wordpress", Category: "cms", Confidence: 0.95, Source: "asset_url",
+			Version: strPtr("6.7"), Evidence: []string{"asset: style.css?ver=6.7"},
+		},
+	}
+	out := string(renderPretty(t, report))
+	if !strings.Contains(out, "version") {
+		t.Errorf("pretty stack table missing version header:\n%s", out)
+	}
+	if !strings.Contains(out, "6.7") {
+		t.Errorf("pretty stack table missing version value:\n%s", out)
 	}
 }
 

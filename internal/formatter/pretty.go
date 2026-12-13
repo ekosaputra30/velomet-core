@@ -95,12 +95,20 @@ func writeHeader(p *prettyWriter, r contract.EngineReport) {
 
 func writeStacks(p *prettyWriter, r contract.EngineReport) {
 	p.line("DETECTED STACKS")
-	rows := [][]string{{"stack", "category", "confidence", "source", "evidence"}}
+	rows := [][]string{{"stack", "version", "category", "confidence", "source", "evidence"}}
 	for _, stack := range r.DetectedStacks {
-		rows = append(rows, []string{stack.ID, stack.Category, fmt.Sprintf("%.2f", stack.Confidence),
-			stack.Source, strings.Join(stack.Evidence, ", ")})
+		rows = append(rows, []string{stack.ID, asciiVersion(stack.Version), stack.Category,
+			fmt.Sprintf("%.2f", stack.Confidence), stack.Source, strings.Join(stack.Evidence, ", ")})
 	}
 	writeTable(p, rows)
+}
+
+// asciiVersion renders a detected version as an ASCII-safe marker, "-" when none.
+func asciiVersion(version *string) string {
+	if version == nil {
+		return "-"
+	}
+	return *version
 }
 
 func writeScores(p *prettyWriter, r contract.EngineReport) {

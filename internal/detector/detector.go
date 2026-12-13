@@ -37,6 +37,7 @@ func Detect(in Input) []contract.DetectedStack {
 			accrue(acc, sig, in.Probe)
 		}
 	}
+	accrueCDN(acc, in.Probe)
 	if preset := strings.ToLower(strings.TrimSpace(in.PresetID)); preset != "" {
 		applyPreset(acc, preset)
 	}
@@ -61,6 +62,39 @@ func accrue(acc map[string]*candidate, sig signature, probe *contract.ProbeData)
 	entry.Evidence = appendUnique(entry.Evidence, sig.evidenceFor(probe))
 	if entry.Version == nil {
 		entry.Version = extractVersion(sig, probe)
+		if entry.Version != nil {
+			entry.Evidence = appendUnique(entry.Evidence, versionEvidence(probe, *entry.Version))
+		}
+	}
+}
+
+// cdnCatalog maps a prober CDN classification to its detected stack metadata.
+var cdnCatalog = map[string]struct{ ID, Name, Category string }{
+	"cloudflare": {ID: "cloudflare", Name: "Cloudflare", Category: "edge"},
+	"vercel":     {ID: "vercel", Name: "Vercel", Category: "edge"},
+	"litespeed":  {ID: "litespeed", Name: "LiteSpeed", Category: "edge"},
+}
+
+// accrueCDN surfaces a prober-classified CDN only when no header-derived edge
+// candidate already exists. It never upgrades an existing edge detection.
+func accrueCDN(acc map[string]*candidate, probe *contract.ProbeData) {
+	if probe == nil || probe.CDN == "" {
+		return
+	}
+	cdn, ok := cdnCatalog[strings.ToLower(probe.CDN)]
+	if !ok {
+		return
+	}
+	if _, exists := acc[cdn.ID]; exists {
+		return
+	}
+	acc[cdn.ID] = &candidate{
+		ID:         cdn.ID,
+		Name:       cdn.Name,
+		Category:   cdn.Category,
+		Source:     "http_header",
+		Confidence: contract.ConfidenceStrongSecondary,
+		Evidence:   []string{"cdn: " + probe.CDN},
 	}
 }
 
@@ -73,7 +107,9 @@ var presetCatalog = map[string]struct{ Name, Category string }{
 }
 
 // applyPreset adds or upgrades a manual override entry at confidence 1.00.
-// Other detections are retained (phase-03 §2).
+// Other detections are retained (phase-03 §2). It never fabricates a version:
+// an existing candidate keeps its probe-derived version, a new manual candidate
+// keeps Version == nil, which is legal (absent version is not disqualifying).
 func applyPreset(acc map[string]*candidate, id string) {
 	evidence := "--preset " + id
 	if entry, ok := acc[id]; ok {
@@ -92,6 +128,7 @@ func applyPreset(acc map[string]*candidate, id string) {
 		Category:   category,
 		Source:     "manual_override",
 		Confidence: contract.ConfidencePresetOverride,
+		Version:    nil, // absence is deliberate; never invent a version from the preset ID
 		Evidence:   []string{evidence},
 	}
 }

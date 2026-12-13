@@ -1,0 +1,142 @@
+{
+  "lighthouseResult": {
+    "requestedUrl": "https://example.com/",
+    "finalUrl": "https://example.com/",
+    "fetchTime": "2026-12-05T04:00:00Z",
+    "lighthouseVersion": "12.6.0",
+    "configSettings": { "locale": "en-US" },
+    "categories": {
+      "performance": { "id": "performance", "score": 0.55 }
+    },
+    "audits": {
+      "cumulative-layout-shift": {
+        "id": "cumulative-layout-shift",
+        "title": "Cumulative Layout Shift",
+        "score": 0.0,
+        "scoreDisplayMode": "numeric",
+        "displayValue": "0",
+        "numericValue": 0.0,
+        "numericUnit": "unitless"
+      },
+      "largest-contentful-paint": {
+        "id": "largest-contentful-paint",
+        "title": "Largest Contentful Paint",
+        "score": 0.0,
+        "scoreDisplayMode": "numeric",
+        "displayValue": "7.2 s",
+        "numericValue": 7200,
+        "numericUnit": "millisecond"
+      },
+      "total-blocking-time": {
+        "id": "total-blocking-time",
+        "title": "Total Blocking Time",
+        "score": 0.0,
+        "scoreDisplayMode": "numeric",
+        "displayValue": "671 ms",
+        "numericValue": 671,
+        "numericUnit": "millisecond"
+      },
+      "total-byte-weight": {
+        "id": "total-byte-weight",
+        "title": "Avoids enormous network payloads",
+        "score": 0.6,
+        "scoreDisplayMode": "numeric",
+        "displayValue": "Total size was 910 KiB",
+        "numericValue": 932382,
+        "numericUnit": "byte",
+        "details": {
+          "type": "table",
+          "items": [
+            {
+              "url": "https://www.googletagmanager.com/gtm.js",
+              "entity": "Google Tag Manager",
+              "isThirdParty": true,
+              "totalBytes": 204800
+            },
+            {
+              "url": "https://example.com/wp-content/plugins/reference/style.css",
+              "entity": "example.com",
+              "isThirdParty": false,
+              "totalBytes": 80896
+            }
+          ]
+        }
+      },
+      "unused-css-rules": {
+        "id": "unused-css-rules",
+        "title": "Reduce unused CSS",
+        "score": 0.7,
+        "scoreDisplayMode": "numeric",
+        "displayValue": "Potential savings of 40 KiB",
+        "numericValue": 0,
+        "numericUnit": "byte",
+        "details": {
+          "type": "table",
+          "items": [
+            {
+              "url": "https://example.com/wp-content/plugins/reference/style.css",
+              "entity": "example.com",
+              "isThirdParty": false,
+              "totalBytes": 80896
+            }
+          ]
+        }
+      },
+      "network-requests": {
+        "id": "network-requests",
+        "title": "Network Requests",
+        "score": 1,
+        "scoreDisplayMode": "informative",
+        "details": {
+          "type": "table",
+          "items": [
+            { "url": "https://example.com/" },
+            { "url": "https://example.com/wp-content/plugins/reference/style.css" }
+          ]
+        }
+      }
+    },
+    "entities": [
+      {
+        "name": "example.com",
+        "isFirstParty": true,
+        "domains": ["example.com"]
+      },
+      {
+        "name": "Google Tag Manager",
+        "isFirstParty": false,
+        "domains": ["googletagmanager.com"]
+      }
+    ]
+  },
+  "loadingExperience": {
+    "overall_category": "SLOW",
+    "metrics": {
+      "CUMULATIVE_LAYOUT_SHIFT_SCORE": {
+        "percentile": 50,
+        "category": "SLOW",
+        "distributions": [
+          { "min": 0, "max": 10, "proportion": 0.4 },
+          { "min": 10, "proportion": 0.6 }
+        ]
+      },
+      "LARGEST_CONTENTFUL_PAINT_MS": {
+        "percentile": 7200,
+        "category": "SLOW",
+        "distributions": [
+          { "min": 0, "max": 2500, "proportion": 0.2 },
+          { "min": 2500, "max": 4000, "proportion": 0.2 },
+          { "min": 4000, "proportion": 0.6 }
+        ]
+      },
+      "INTERACTION_TO_NEXT_PAINT": {
+        "percentile": 420,
+        "category": "SLOW",
+        "distributions": [
+          { "min": 0, "max": 200, "proportion": 0.2 },
+          { "min": 200, "proportion": 0.8 }
+        ]
+      }
+    }
+  }
+}

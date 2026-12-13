@@ -15,6 +15,9 @@ import (
 //go:embed testdata/report_wordpress.golden.json
 var goldenJSON []byte
 
+//go:embed testdata/report_reference.golden.json
+var goldenReferenceJSON []byte
+
 func intPtr(v int) *int           { return &v }
 func int64Ptr(v int64) *int64     { return &v }
 func floatPtr(v float64) *float64 { return &v }
@@ -287,6 +290,14 @@ func TestJSONGolden(t *testing.T) {
 	if !bytes.Equal(out, goldenJSON) {
 		t.Fatalf("golden mismatch\n--- got ---\n%s\n--- want ---\n%s", out, goldenJSON)
 	}
+}
+
+func TestJSONGoldenReference(t *testing.T) {
+	out := renderJSON(t, referenceReport())
+	if !bytes.Equal(out, goldenReferenceJSON) {
+		t.Fatalf("golden mismatch\n--- got ---\n%s\n--- want ---\n%s", out, goldenReferenceJSON)
+	}
+	validateAgainstSchema(t, out)
 }
 
 func TestJSONDeterministic(t *testing.T) {
